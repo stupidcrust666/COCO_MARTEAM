@@ -1,14 +1,14 @@
-import java.time.LocalDateTime;
-
+/**
+ * Represents a parking payment transaction linked 1-to-1 with a Ticket.
+ */
 public class Payment {
-    private String paymentID;
-    private Ticket ticket;
-    private double hourlyRate;
+    private final String paymentID;
+    private final Ticket ticket;
+    private final double hourlyRate;
     private double discountAmount;
     private double totalAmount;
     private Payment_Method paymentMethod;
     private Payment_Status paymentStatus;
-    private LocalDateTime paymentTime;
 
     public Payment(String paymentID, Ticket ticket, double hourlyRate, Payment_Method paymentMethod) {
         this.paymentID = paymentID;
@@ -37,20 +37,9 @@ public class Payment {
         calculateTotal();
     }
 
-    public boolean processPayment() {
-        if (totalAmount >= 0 && paymentMethod != null) {
-            this.paymentStatus = Payment_Status.PAID;
-            this.paymentTime = LocalDateTime.now();
-//            if (ticket != null && ticket.getSlot() != null) {
-//                ticket.getSlot().releaseSlot();
-//            }
-            return true;
-        }
-        this.paymentStatus = Payment_Status.FAILED;
-        return false;
+    public void processPayment() {
+        this.paymentStatus = Payment_Status.PAID;
     }
-
-    public boolean verifyPayment() { return paymentStatus == Payment_Status.PAID; }
 
     public String getPaymentID() {
         return paymentID;
@@ -74,13 +63,5 @@ public class Payment {
 
     public Payment_Status getPaymentStatus() {
         return paymentStatus;
-    }
-
-    public void setPaymentStatus(Payment_Status paymentStatus) {
-        this.paymentStatus = paymentStatus;
-    }
-
-    public LocalDateTime getPaymentTime() {
-        return paymentTime;
     }
 }

@@ -11,12 +11,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * Main dashboard for the Smart Parking Management System.
- * Manages slot allocation by Vehicle_Type, vehicle check-in/check-out,
- * and launches CheckoutPaymentForm and RecordsHistoryForm.
+ * Main dashboard for the COCO MARTEAM Smart Parking Management System.
+ * Manages slot allocation by Vehicle_Type, delegates check-in operations to ParkingFacade,
+ * catches ParkingException errors, and launches CheckoutPaymentForm and RecordsHistoryForm.
  */
 public class SmartParking {
     // Swing UI components automatically bound to SmartParking.form via their field names
@@ -29,6 +28,9 @@ public class SmartParking {
     private JButton btnHistory;
     private JButton btnCheckOut;
     private JButton btnLogout;
+
+    // Facade coordinating VehicleFactory, Ticket, Payment, and CSV persistence
+    private final ParkingFacade parkingFacade = new ParkingFacade();
 
     // In-memory parking slots, active tickets, metadata, and pending payments keyed by slotID
     private final List<Parking_Slot> parkingSlots = new ArrayList<>();
@@ -44,10 +46,13 @@ public class SmartParking {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a");
 
     /**
-     * Initializes the dashboard, sets up 10 typed parking slots,
-     * configures the read-only slot table, and attaches all button listeners.
+     * Initializes the dashboard, cleans up orphaned PENDING records from prior runs,
+     * sets up 10 typed parking slots, configures the read-only slot table, and attaches listeners.
      */
     public SmartParking() {
+        // Purge unfinished PENDING records from previous closed sessions since slots reset on startup
+        RecordsHistoryForm.clearPendingRecords();
+
         // Populate vehicle type dropdown directly from the Vehicle_Type enum
         cmbVehicleType.setModel(new DefaultComboBoxModel<>(Vehicle_Type.values()));
 
@@ -80,10 +85,11 @@ public class SmartParking {
 
         // Listener 3: Open RecordsHistoryForm in a secondary window
         btnHistory.addActionListener(e -> {
-            JFrame historyFrame = new JFrame("Parking & Payment History");
+            JFrame historyFrame = new JFrame();
+            BrandTheme.apply(historyFrame, "Parking & Payment History");
             historyFrame.setContentPane(new RecordsHistoryForm().getMainPanel());
             historyFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            historyFrame.setMinimumSize(new Dimension(680, 440));
+            historyFrame.setMinimumSize(new Dimension(740, 440));
             historyFrame.pack();
             historyFrame.setLocationRelativeTo(mainPanel);
             historyFrame.setVisible(true);
@@ -91,6 +97,9 @@ public class SmartParking {
 
         // Listener 4: Logout and return cleanly to LoginForm
         btnLogout.addActionListener(e -> handleLogout());
+
+        // Enlarge and bold the top Smart Parking Dashboard header label
+        BrandTheme.styleHeaders(mainPanel);
     }
 
     /**
@@ -140,9 +149,8 @@ public class SmartParking {
     }
 
     /**
-     * Validates plate input, checks for duplicate active plates, assigns a
-     * free slot matching the chosen Vehicle_Type, generates a Ticket,
-     * and logs a PENDING payment record in RecordsHistoryForm.
+     * Validates plate input, checks for duplicate active plates, delegates
+     * check-in creation and persistence to ParkingFacade, and catches ParkingException.
      */
     private void handleCheckIn() {
         String rawPlate = txtPlateNumber.getText() != null ? txtPlateNumber.getText().trim().toUpperCase() : "";
@@ -163,7 +171,7 @@ public class SmartParking {
         if (rawPlate.length() < 3 || !rawPlate.matches("[A-Z0-9 -]+")) {
             JOptionPane.showMessageDialog(
                     mainPanel,
-                    "Enter a valid plate number (letters, numbers, spaces, or hyphens only).",
+                    "Plate number must be at least 3 characters (letters, numbers, spaces, or hyphens only).",
                     "Invalid Plate Format",
                     JOptionPane.WARNING_MESSAGE
             );
@@ -194,35 +202,12 @@ public class SmartParking {
         int selectedRow = tblParkingSlots.getSelectedRow();
 
         if (selectedRow >= 0) {
-            // User clicked a specific row in the table: validate that exact slot
+            // User clicked a specific row in the table: resolve that exact slot
             String chosenSlotId = String.valueOf(tableModel.getValueAt(selectedRow, 0));
             for (Parking_Slot slot : parkingSlots) {
                 if (slot.getSlotID().equals(chosenSlotId)) {
                     targetSlot = slot;
                     break;
-                }
-            }
-
-            if (targetSlot != null) {
-                if (targetSlot.isOccupied()) {
-                    JOptionPane.showMessageDialog(
-                            mainPanel,
-                            "Slot " + targetSlot.getSlotID() + " is already OCCUPIED. Choose an AVAILABLE slot.",
-                            "Slot Occupied",
-                            JOptionPane.WARNING_MESSAGE
-                    );
-                    return;
-                }
-                if (targetSlot.getAllowedType() != selectedType) {
-                    JOptionPane.showMessageDialog(
-                            mainPanel,
-                            "Vehicle type mismatch! Slot " + targetSlot.getSlotID()
-                                    + " only accepts " + targetSlot.getAllowedType()
-                                    + ", not " + selectedType + ".",
-                            "Wrong Vehicle Type",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-                    return;
                 }
             }
         } else {
@@ -245,30 +230,21 @@ public class SmartParking {
             }
         }
 
-        // Create and populate Vehicle
-        Vehicle vehicle = new Vehicle();
-        vehicle.plateNum = rawPlate;
-        vehicle.vehicleType = selectedType;
-        vehicle.brand = "Standard";
-        vehicle.model = selectedType.name();
-        vehicle.color = "N/A";
+        // Delegate Vehicle creation (VehicleFactory), Ticket, Payment, and CSV logging to ParkingFacade
+        LocalDateTime now = LocalDateTime.now();
+        try {
+            Ticket ticket = parkingFacade.checkInVehicle(targetSlot, selectedType, rawPlate, now);
 
-        // Assign vehicle to slot, issue an active Ticket, and log a PENDING Payment
-        if (targetSlot != null && targetSlot.assignVehicle(vehicle)) {
-            LocalDateTime now = LocalDateTime.now();
-            String ticketId = "TKT-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-            Ticket ticket = new Ticket(ticketId, now, vehicle, targetSlot);
+            Payment pendingPayment = ticket.getPayment();
+            String ticketId = pendingPayment != null && pendingPayment.getPaymentID() != null
+                    ? pendingPayment.getPaymentID().replace("PAY-", "TKT-")
+                    : "TKT-ACTIVE";
 
-            double hourlyRate = selectedType.getHourlyRate();
-            String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-            Payment pendingPayment = new Payment(paymentId, ticket, hourlyRate, Payment_Method.CASH);
-            ticket.setPayment(pendingPayment);
-
+            // Store active session references keyed by slotID
             activeTickets.put(targetSlot.getSlotID(), ticket);
             activeTicketIds.put(targetSlot.getSlotID(), ticketId);
             activeEntryTimes.put(targetSlot.getSlotID(), now);
             activePayments.put(targetSlot.getSlotID(), pendingPayment);
-            RecordsHistoryForm.addPaymentRecord(pendingPayment, targetSlot.getSlotID());
 
             txtPlateNumber.setText("");
             tblParkingSlots.clearSelection();
@@ -277,9 +253,17 @@ public class SmartParking {
 
             JOptionPane.showMessageDialog(
                     mainPanel,
-                    "Vehicle " + rawPlate + " parked in slot " + targetSlot.getSlotID() + ".",
+                    "Vehicle " + rawPlate + " (" + ticket.getVehicle().getVehicleCategory() + ") parked in slot " + targetSlot.getSlotID() + ".",
                     "Check-In Successful",
                     JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (ParkingException ex) {
+            // Catch business-rule validation errors thrown by ParkingFacade
+            JOptionPane.showMessageDialog(
+                    mainPanel,
+                    ex.getMessage(),
+                    "Check-In Error",
+                    JOptionPane.ERROR_MESSAGE
             );
         }
     }
@@ -330,32 +314,31 @@ public class SmartParking {
 
         Ticket ticket = activeTickets.get(slotId);
         if (ticket == null) {
-            ticket = new Ticket(ticketId, entryTime, selectedSlot.getParkedVehicle(), selectedSlot);
+            ticket = new Ticket(entryTime, selectedSlot.getParkedVehicle(), selectedSlot);
         }
         Payment pendingPayment = activePayments.get(slotId);
 
         // Stamp provisional exitTime for fee calculation (overwritten if payment is confirmed later)
         ticket.setExitTime(exitTime);
 
-        final Parking_Slot slotToRelease = selectedSlot;
-
-        // Callback that runs ONLY after Confirm Payment succeeds
+        // Callback that runs ONLY after Confirm Payment succeeds via ParkingFacade
         Runnable onPaymentSuccess = () -> {
             activeTickets.remove(slotId);
             activeTicketIds.remove(slotId);
             activeEntryTimes.remove(slotId);
             activePayments.remove(slotId);
-            slotToRelease.releaseSlot();
             refreshSlotTable();
         };
 
-        // Open CheckoutPaymentForm; slot stays OCCUPIED if user cancels or closes
-        JFrame checkoutFrame = new JFrame("Checkout & Payment - Slot " + slotId);
+        // Open CheckoutPaymentForm sized wide enough so the full branded title displays cleanly
+        JFrame checkoutFrame = new JFrame();
+        BrandTheme.apply(checkoutFrame, "Checkout");
         checkoutFrame.setContentPane(
                 new CheckoutPaymentForm(ticket, pendingPayment, ticketId, entryTime, exitTime, onPaymentSuccess).getMainPanel()
         );
         checkoutFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         checkoutFrame.pack();
+        checkoutFrame.setSize(520, 360);
         checkoutFrame.setLocationRelativeTo(mainPanel);
         checkoutFrame.setVisible(true);
     }
@@ -377,7 +360,8 @@ public class SmartParking {
                 currentWindow.dispose();
             }
 
-            JFrame loginFrame = new JFrame("Smart Parking Login");
+            JFrame loginFrame = new JFrame();
+            BrandTheme.apply(loginFrame, "Login");
             loginFrame.setContentPane(new LoginForm().getMainPanel());
             loginFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             loginFrame.pack();
@@ -438,7 +422,8 @@ public class SmartParking {
      */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("Smart Parking Management System");
+            JFrame frame = new JFrame();
+            BrandTheme.apply(frame, "Dashboard");
             frame.setContentPane(new SmartParking().getMainPanel());
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.pack();

@@ -1,32 +1,26 @@
-import java.time.LocalDateTime;
 import java.time.Duration;
+import java.time.LocalDateTime;
 
+/**
+ * Represents an active or completed parking ticket linking a Vehicle,
+ * a Parking_Slot, timestamps, and a 1-to-1 Payment record.
+ */
 public class Ticket {
-    private String ticketID;
-    private LocalDateTime entryTime;
+    private final LocalDateTime entryTime;
     private LocalDateTime exitTime;
-    private Vehicle vehicle;
-    private Parking_Slot slot;
+    private final Vehicle vehicle;
+    private final Parking_Slot slot;
     private Payment payment;
 
-    public Ticket(String ticketID, LocalDateTime entryTime, Vehicle vehicle, Parking_Slot slot) {
-        this.ticketID = ticketID;
+    public Ticket(LocalDateTime entryTime, Vehicle vehicle, Parking_Slot slot) {
         this.entryTime = entryTime;
         this.exitTime = null;
         this.vehicle = vehicle;
         this.slot = slot;
-
     }
 
-    public double getDuration(){
-        LocalDateTime endTime;
-
-        if (exitTime == null) {
-            endTime = LocalDateTime.now();
-        } else {
-            endTime = exitTime;
-        }
-
+    public double getDuration() {
+        LocalDateTime endTime = (exitTime == null) ? LocalDateTime.now() : exitTime;
         return Duration.between(entryTime, endTime).toMinutes() / 60.0;
     }
 
@@ -42,9 +36,11 @@ public class Ticket {
         this.exitTime = exitTime;
     }
 
-    public Payment getPayment() { return payment; }
+    public Payment getPayment() {
+        return payment;
+    }
 
-    public void setPayment(Payment payment) { this.payment = payment; }
-
-
+    public void setPayment(Payment payment) {
+        this.payment = payment;
+    }
 }

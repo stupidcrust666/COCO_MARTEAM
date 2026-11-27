@@ -32,6 +32,7 @@ public class LoginForm {
             } else {
                 txtPassword.setEchoChar(defaultEchoChar); // Restore bullet masking
             }
+
         });
 
         // Listener 2: Clear both input fields and reset focus back to the username box
@@ -48,6 +49,8 @@ public class LoginForm {
 
         // Allow pressing Enter inside the password field to trigger Login directly
         txtPassword.addActionListener(e -> handleLogin());
+
+        BrandTheme.styleHeaders(mainPanel);
     }
 
     /**
@@ -87,7 +90,8 @@ public class LoginForm {
             }
 
             // Launch the main SmartParking dashboard
-            JFrame dashboardFrame = new JFrame("Smart Parking Management System");
+            JFrame dashboardFrame = new JFrame();
+            BrandTheme.apply(dashboardFrame, "Dashboard");
             dashboardFrame.setContentPane(new SmartParking().getMainPanel());
             dashboardFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             dashboardFrame.pack();
@@ -119,7 +123,8 @@ public class LoginForm {
      */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("Smart Parking Login");
+            JFrame frame = new JFrame();
+            BrandTheme.apply(frame, "Login");
             frame.setContentPane(new LoginForm().getMainPanel());
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.pack();

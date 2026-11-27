@@ -5,8 +5,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * Handles parking fee calculation, 20% PWD/Senior Citizen discount application,
- * payment confirmation, and updating the transaction status in RecordsHistoryForm.
+ * Handles parking fee calculation via the Decorator Pattern (FeeComponent),
+ * payment confirmation via ParkingFacade, exception handling via ParkingException,
+ * and updating transaction status in RecordsHistoryForm.
  */
 public class CheckoutPaymentForm {
     // Swing UI components bound to CheckoutPaymentForm.form
@@ -29,6 +30,7 @@ public class CheckoutPaymentForm {
     private JButton btnConfirmPayment;
     private JButton btnCancel;
 
+    private final ParkingFacade parkingFacade = new ParkingFacade();
     private final Ticket ticket;
     private Payment currentPayment;
     private final String ticketId;
@@ -37,7 +39,6 @@ public class CheckoutPaymentForm {
     private final Runnable onPaymentSuccess;
     private double baseFee;
 
-    private static final double DISCOUNT_RATE = 0.20;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("hh:mm a");
 
     /**
@@ -68,8 +69,9 @@ public class CheckoutPaymentForm {
     }
 
     /**
+     * Primary constructor invoked by all overloaded constructors.
      * Initializes the checkout screen with the completed Ticket, PENDING Payment,
-     * exact display metadata, and a callback invoked only when payment succeeds.
+     * exact display metadata, header styling, and a callback invoked only when payment succeeds.
      */
     public CheckoutPaymentForm(
             Ticket ticket,
@@ -92,12 +94,12 @@ public class CheckoutPaymentForm {
         populateTicketDetails();
         recalculateTotal();
 
-        // Recalculate total dynamically when discount checkbox is toggled
+        // Recalculate total dynamically via FeeComponent decorators when discount checkbox is toggled
         if (chkDiscount != null) {
             chkDiscount.addActionListener(e -> recalculateTotal());
         }
 
-        // Process payment, release slot via callback, and update RecordsHistoryForm from PENDING to PAID
+        // Process payment via ParkingFacade, release slot, and update RecordsHistoryForm
         if (btnConfirmPayment != null) {
             btnConfirmPayment.addActionListener(e -> handleConfirmPayment());
         }
@@ -114,11 +116,13 @@ public class CheckoutPaymentForm {
                 }
             });
         }
+
+        // Enlarge and bold the top Checkout screen header label
+        BrandTheme.styleHeaders(mainPanel);
     }
 
     /**
-     * Null-safe helper to update JLabel text without throwing NullPointerException
-     * if a UI designer field name differs.
+     * Null-safe helper to update JLabel text without throwing NullPointerException.
      */
     private void setLabelText(JLabel label, String text) {
         if (label != null) {
@@ -147,10 +151,9 @@ public class CheckoutPaymentForm {
         long hours = (long) Math.max(1.0, Math.ceil(ticket.getDuration()));
         setLabelText(lblDuration, hours + " hr(s)");
 
-        double hourlyRate = (ticket.getVehicle() != null && ticket.getVehicle().getVehicleType() != null)
-                ? ticket.getVehicle().getVehicleType().getHourlyRate()
+        double hourlyRate = (ticket.getVehicle() != null)
+                ? ticket.getVehicle().getHourlyRate()
                 : Vehicle_Type.CAR.getHourlyRate();
-
 
         if (currentPayment == null) {
             String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
@@ -165,15 +168,30 @@ public class CheckoutPaymentForm {
     }
 
     /**
-     * Uses Payment.applyDiscount(...) to update subtotal, discount, and final total labels.
+     * Wraps BaseParkingFee with PwdSeniorDiscountDecorator when eligible (Decorator Pattern).
+     *
+     * @return The composed FeeComponent representing the final parking charge
+     */
+    private FeeComponent buildDecoratedFee() {
+        FeeComponent fee = new BaseParkingFee(baseFee);
+        if (chkDiscount != null && chkDiscount.isSelected()) {
+            fee = new PwdSeniorDiscountDecorator(fee);
+        }
+        return fee;
+    }
+
+    /**
+     * Evaluates the FeeComponent decorator chain and updates subtotal, discount, and total labels.
      */
     private void recalculateTotal() {
         if (currentPayment == null) return;
 
-        double rate = (chkDiscount != null && chkDiscount.isSelected()) ? DISCOUNT_RATE : 0.0;
-        currentPayment.applyDiscount(rate);
-        double finalTotal = currentPayment.getTotalAmount();
+        FeeComponent decoratedFee = buildDecoratedFee();
+        double finalTotal = decoratedFee.getAmount();
         double discount = Math.max(0.0, baseFee - finalTotal);
+        double effectiveRate = (baseFee > 0.0) ? (discount / baseFee) : 0.0;
+
+        currentPayment.applyDiscount(effectiveRate);
 
         setLabelText(lblSubtotal, String.format("PHP %.2f", baseFee));
         setLabelText(lblDiscount, String.format("- PHP %.2f", discount));
@@ -182,8 +200,8 @@ public class CheckoutPaymentForm {
     }
 
     /**
-     * Finalizes the Payment object, marks it PAID, releases the parking slot,
-     * updates the existing PENDING row in RecordsHistoryForm, and displays a receipt.
+     * Finalizes the Payment object through ParkingFacade, marks it PAID, releases the
+     * parking slot, updates RecordsHistoryForm, and displays a branded receipt.
      */
     private void handleConfirmPayment() {
         if (currentPayment == null) return;
@@ -192,40 +210,47 @@ public class CheckoutPaymentForm {
                 ? (Payment_Method) cmbPaymentMethod.getSelectedItem()
                 : Payment_Method.CASH;
 
-        currentPayment.setPaymentMethod(method);
-        recalculateTotal();
+        FeeComponent decoratedFee = buildDecoratedFee();
+        double finalTotal = decoratedFee.getAmount();
+        double effectiveRate = (baseFee > 0.0) ? Math.max(0.0, baseFee - finalTotal) / baseFee : 0.0;
 
-        boolean success = currentPayment.processPayment();
-        if (success) {
-            // Disable the button so the user cannot accidentally pay twice
-            if (btnConfirmPayment != null) {
-                btnConfirmPayment.setEnabled(false);
+        try {
+            boolean success = parkingFacade.completeCheckout(currentPayment, method, effectiveRate);
+            if (success) {
+                if (btnConfirmPayment != null) {
+                    btnConfirmPayment.setEnabled(false);
+                }
+
+                setLabelText(lblStatus, currentPayment.getPaymentStatus().name());
+
+                if (onPaymentSuccess != null) {
+                    onPaymentSuccess.run();
+                }
+
+                JOptionPane.showMessageDialog(
+                        mainPanel,
+                        "Payment Confirmed!\n"
+                                + "Payment ID: " + currentPayment.getPaymentID() + "\n"
+                                + "Billing: " + decoratedFee.getDescription() + "\n"
+                                + "Method: " + method + "\n"
+                                + "Amount Paid: PHP " + String.format("%.2f", currentPayment.getTotalAmount()),
+                        BrandTheme.APP_NAME + " - Receipt",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+
+                Window window = SwingUtilities.getWindowAncestor(mainPanel);
+                if (window != null) {
+                    window.dispose();
+                }
             }
-
-            setLabelText(lblStatus, currentPayment.getPaymentStatus().name());
-
-            // Flip the existing PENDING record to PAID in RecordsHistoryForm
-            RecordsHistoryForm.updatePaymentRecord(currentPayment);
-
-            // Release the slot on the dashboard now that payment is confirmed
-            if (onPaymentSuccess != null) {
-                onPaymentSuccess.run();
-            }
-
+        } catch (ParkingException ex) {
+            // Catch checkout validation errors thrown by ParkingFacade
             JOptionPane.showMessageDialog(
                     mainPanel,
-                    "Payment Confirmed!\n"
-                            + "Payment ID: " + currentPayment.getPaymentID() + "\n"
-                            + "Method: " + method + "\n"
-                            + "Amount Paid: PHP " + String.format("%.2f", currentPayment.getTotalAmount()),
-                    "Receipt",
-                    JOptionPane.INFORMATION_MESSAGE
+                    ex.getMessage(),
+                    "Checkout Error",
+                    JOptionPane.ERROR_MESSAGE
             );
-
-            Window window = SwingUtilities.getWindowAncestor(mainPanel);
-            if (window != null) {
-                window.dispose();
-            }
         }
     }
 
@@ -234,5 +259,46 @@ public class CheckoutPaymentForm {
      */
     public JPanel getMainPanel() {
         return mainPanel;
+    }
+
+    /**
+     * Standalone entry point for testing CheckoutPaymentForm independently.
+     */
+    public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+        }
+
+        SwingUtilities.invokeLater(() -> {
+            Vehicle sampleVehicle = VehicleFactory.createVehicle(Vehicle_Type.CAR, "ABC-1234");
+            Parking_Slot sampleSlot = new Parking_Slot("C-01", Vehicle_Type.CAR);
+            sampleSlot.assignVehicle(sampleVehicle);
+
+            LocalDateTime entry = LocalDateTime.now().minusHours(2);
+            LocalDateTime exit = LocalDateTime.now();
+
+            Ticket sampleTicket = new Ticket(entry, sampleVehicle, sampleSlot);
+            sampleTicket.setExitTime(exit);
+
+            Payment samplePayment = new Payment(
+                    "PAY-TEST01",
+                    sampleTicket,
+                    sampleVehicle.getHourlyRate(),
+                    Payment_Method.CASH
+            );
+            sampleTicket.setPayment(samplePayment);
+
+            JFrame frame = new JFrame();
+            BrandTheme.apply(frame, "Checkout");
+            frame.setContentPane(
+                    new CheckoutPaymentForm(sampleTicket, samplePayment, "TKT-TEST01", entry, exit, null).getMainPanel()
+            );
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.pack();
+            frame.setSize(520, 360);
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+        });
     }
 }

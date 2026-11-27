@@ -3,25 +3,20 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.awt.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Displays completed and pending parking payment transactions in a searchable,
- * filterable table with live record count, revenue totals, and CSV file persistence.
+ * Displays persistent parking and payment transaction history backed by parking_records.csv.
+ * Supports live search by Payment ID, Slot, or Plate Number, status filtering (ALL/PAID/PENDING),
+ * tracks parking duration in the Timeframe column, and requires admin authorization to clear records.
  */
 public class RecordsHistoryForm {
-    // Swing UI components automatically bound to RecordsHistoryForm.form via their field names
+    // Swing UI components automatically bound to RecordsHistoryForm.form
     private JPanel mainPanel;
     private JTextField txtSearch;
     private JComboBox<String> cmbStatusFilter;
@@ -32,105 +27,99 @@ public class RecordsHistoryForm {
     private JLabel lblTotalRevenue;
     private JButton btnClose;
 
-    // Shared in-memory list backed by a local CSV file so records persist across runs
-    private static final List<Object[]> sessionRecords = new ArrayList<>();
-    private static final String RECORDS_FILE = "parking_records.csv";
-    private static boolean isLoadedFromFile = false;
-
-    // Table model backing tblRecords
     private DefaultTableModel tableModel;
+    private static final Path CSV_PATH = Paths.get("parking_records.csv");
+    private static final String CSV_HEADER = "PaymentID,Slot,PlateNumber,Timeframe,Method,Amount,Status";
 
-    // Load previously saved records from disk as soon as the class is referenced
-    static {
-        loadRecordsFromFile();
-    }
+    // Keeps active form instances synced when new check-ins or checkouts occur
+    private static final List<RecordsHistoryForm> ACTIVE_INSTANCES = new ArrayList<>();
 
     /**
-     * Initializes the RecordsHistoryForm, configures a read-only table,
-     * populates filter options, and attaches search/filter listeners.
+     * Initializes the history table, status filter, search bar, and action buttons.
      */
     public RecordsHistoryForm() {
-        // Ensure records are loaded from file if not yet initialized
-        if (!isLoadedFromFile) {
-            loadRecordsFromFile();
+        ACTIVE_INSTANCES.add(this);
+
+        if (cmbStatusFilter != null) {
+            cmbStatusFilter.setModel(new DefaultComboBoxModel<>(new String[]{"ALL", "PAID", "PENDING"}));
+            cmbStatusFilter.addActionListener(e -> refreshTable());
         }
 
-        // Set up table columns and lock cells so users cannot accidentally edit history rows
-        String[] columns = {"Payment ID", "Slot", "Plate Number", "Method", "Amount (PHP)", "Status"};
+        // Set up 7 read-only columns including the Timeframe (hours parked) column
+        String[] columns = {"Payment ID", "Slot", "Plate Number", "Timeframe", "Method", "Amount (PHP)", "Status"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
-                return false; // Prevents accidental cell editing during live testing
+                return false;
             }
         };
-        tblRecords.setModel(tableModel);
-        tblRecords.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tblRecords.getTableHeader().setReorderingAllowed(false);
-        configureTableColumnWidths();
-        configureStatusRenderer();
 
-        // Populate status filter dropdown
-        cmbStatusFilter.setModel(new DefaultComboBoxModel<>(new String[]{"ALL", "PAID", "PENDING"}));
+        if (tblRecords != null) {
+            tblRecords.setModel(tableModel);
+            tblRecords.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            tblRecords.getTableHeader().setReorderingAllowed(false);
+            tblRecords.setRowHeight(24);
+            configureStatusRenderer();
+        }
 
-        // Load initial rows into the table
-        refreshTable();
+        // Live search filtering as the user types
+        if (txtSearch != null) {
+            txtSearch.getDocument().addDocumentListener(new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent e) {
+                    refreshTable();
+                }
 
-        // Listener 1: Filter rows live as the user types in the search box
-        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { refreshTable(); }
+                @Override
+                public void removeUpdate(DocumentEvent e) {
+                    refreshTable();
+                }
 
-            @Override
-            public void removeUpdate(DocumentEvent e) { refreshTable(); }
+                @Override
+                public void changedUpdate(DocumentEvent e) {
+                    refreshTable();
+                }
+            });
+        }
 
-            @Override
-            public void changedUpdate(DocumentEvent e) { refreshTable(); }
-        });
+        // Reset search input and status filter to ALL, then reload records from CSV
+        if (btnRefresh != null) {
+            btnRefresh.addActionListener(e -> {
+                if (txtSearch != null) {
+                    txtSearch.setText("");
+                }
+                if (cmbStatusFilter != null) {
+                    cmbStatusFilter.setSelectedItem("ALL");
+                }
+                refreshTable();
+            });
+        }
 
-        // Listener 2: Filter rows whenever the status dropdown changes
-        cmbStatusFilter.addActionListener(e -> refreshTable());
-
-        // Listener 3: Reset search/filter and reload records from file when "Refresh" is clicked
-        btnRefresh.addActionListener(e -> {
-            txtSearch.setText("");
-            cmbStatusFilter.setSelectedIndex(0);
-            loadRecordsFromFile();
-            refreshTable();
-        });
-
-        // Listener 4: Confirm and clear all saved history records (useful before live demos)
         if (btnClear != null) {
             btnClear.addActionListener(e -> handleClearHistory());
         }
 
-        // Listener 5: Close only this history window without exiting the whole application
-        btnClose.addActionListener(e -> {
-            java.awt.Window window = SwingUtilities.getWindowAncestor(mainPanel);
-            if (window != null) {
-                window.dispose();
-            }
-        });
-    }
-
-    /**
-     * Sets explicit column widths, row height, and preferred viewport size
-     * so headers and cell values never truncate with "..." when packed.
-     */
-    private void configureTableColumnWidths() {
-        tblRecords.setRowHeight(24);
-        tblRecords.setPreferredScrollableViewportSize(new Dimension(620, 300));
-
-        int[] widths = {115, 60, 110, 110, 110, 85};
-        for (int i = 0; i < widths.length && i < tblRecords.getColumnCount(); i++) {
-            tblRecords.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        if (btnClose != null) {
+            btnClose.addActionListener(e -> {
+                ACTIVE_INSTANCES.remove(this);
+                Window window = SwingUtilities.getWindowAncestor(mainPanel);
+                if (window != null) {
+                    window.dispose();
+                }
+            });
         }
+
+        // Enlarge and bold the top Parking and Payment History header label
+        BrandTheme.styleHeaders(mainPanel);
+
+        refreshTable();
     }
 
     /**
-     * Color-codes the Status column (green for PAID, amber for PENDING, red for FAILED/REFUNDED).
+     * Color-codes the Status column (index 6: green for PAID, amber-orange for PENDING).
      */
     private void configureStatusRenderer() {
-        tblRecords.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
+        tblRecords.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                                                            boolean isSelected, boolean hasFocus,
@@ -144,9 +133,7 @@ public class RecordsHistoryForm {
                     if ("PAID".equalsIgnoreCase(status)) {
                         c.setForeground(new Color(22, 130, 58));
                     } else if ("PENDING".equalsIgnoreCase(status)) {
-                        c.setForeground(new Color(195, 115, 0));
-                    } else if ("FAILED".equalsIgnoreCase(status) || "REFUNDED".equalsIgnoreCase(status)) {
-                        c.setForeground(new Color(190, 35, 35));
+                        c.setForeground(new Color(200, 115, 10));
                     } else {
                         c.setForeground(table.getForeground());
                     }
@@ -157,215 +144,307 @@ public class RecordsHistoryForm {
     }
 
     /**
-     * Prompts for confirmation and clears all records from memory and parking_records.csv.
+     * Appends a new PENDING payment record to parking_records.csv at check-in.
+     *
+     * @param payment The newly initialized Payment object
+     * @param slotId  The assigned parking slot ID
+     */
+    public static synchronized void addPaymentRecord(Payment payment, String slotId) {
+        if (payment == null) return;
+
+        List<String[]> records = readAllRecords();
+        String paymentId = sanitize(payment.getPaymentID());
+        String slot = sanitize(slotId != null ? slotId : "-");
+        String plate = (payment.getTicket() != null && payment.getTicket().getVehicle() != null)
+                ? sanitize(payment.getTicket().getVehicle().getPlateNum())
+                : "-";
+        String timeframe = "-"; // Updated with exact hours parked upon checkout
+        String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
+        String amount = String.format("%.2f", payment.getTotalAmount());
+        String status = payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : "PENDING";
+
+        records.add(new String[]{paymentId, slot, plate, timeframe, method, amount, status});
+        writeAllRecords(records);
+        notifyOpenForms();
+    }
+
+    /**
+     * Updates an existing payment row in parking_records.csv once checkout is confirmed,
+     * recording the total hours parked in the Timeframe column.
+     *
+     * @param payment The settled Payment object
+     */
+    public static synchronized void updatePaymentRecord(Payment payment) {
+        if (payment == null || payment.getPaymentID() == null) return;
+
+        List<String[]> records = readAllRecords();
+        String targetId = payment.getPaymentID().trim();
+
+        // Compute billed parking duration in hours (minimum 1 hr)
+        String timeframe = "1 hr(s)";
+        if (payment.getTicket() != null) {
+            long hours = (long) Math.max(1.0, Math.ceil(payment.getTicket().getDuration()));
+            timeframe = hours + " hr(s)";
+        }
+
+        String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
+        String amount = String.format("%.2f", payment.getTotalAmount());
+        String status = payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : "PAID";
+
+        boolean updated = false;
+        for (String[] row : records) {
+            if (row.length >= 7 && targetId.equalsIgnoreCase(row[0].trim())) {
+                row[3] = timeframe;
+                row[4] = method;
+                row[5] = amount;
+                row[6] = status;
+                updated = true;
+                break;
+            }
+        }
+
+        // Fallback: append if the record was not present yet
+        if (!updated) {
+            String slot = (payment.getTicket() != null && payment.getTicket().getSlot() != null)
+                    ? sanitize(payment.getTicket().getSlot().getSlotID())
+                    : "-";
+            String plate = (payment.getTicket() != null && payment.getTicket().getVehicle() != null)
+                    ? sanitize(payment.getTicket().getVehicle().getPlateNum())
+                    : "-";
+            records.add(new String[]{sanitize(targetId), slot, plate, timeframe, method, amount, status});
+        }
+
+        writeAllRecords(records);
+        notifyOpenForms();
+    }
+
+    /**
+     * Removes unfinished PENDING records left over from previous app sessions
+     * when in-memory parking slots reset to AVAILABLE on startup.
+     */
+    public static synchronized void clearPendingRecords() {
+        List<String[]> records = readAllRecords();
+        boolean removed = records.removeIf(row -> row.length >= 7 && "PENDING".equalsIgnoreCase(row[6].trim()));
+        if (removed) {
+            writeAllRecords(records);
+            notifyOpenForms();
+        }
+    }
+
+    /**
+     * Reads all transaction rows from parking_records.csv, normalizing any legacy 6-column
+     * rows to the 7-column format that includes Timeframe.
+     */
+    private static synchronized List<String[]> readAllRecords() {
+        List<String[]> rows = new ArrayList<>();
+        if (!Files.exists(CSV_PATH)) {
+            return rows;
+        }
+
+        try (BufferedReader reader = Files.newBufferedReader(CSV_PATH, StandardCharsets.UTF_8)) {
+            String line;
+            boolean firstLine = true;
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                if (firstLine && line.startsWith("PaymentID,")) {
+                    firstLine = false;
+                    continue;
+                }
+                firstLine = false;
+
+                String[] parts = line.split(",", -1);
+                if (parts.length >= 7) {
+                    rows.add(new String[]{
+                            parts[0].trim(),
+                            parts[1].trim(),
+                            parts[2].trim(),
+                            parts[3].trim(),
+                            parts[4].trim(),
+                            parts[5].trim(),
+                            parts[6].trim()
+                    });
+                } else if (parts.length == 6) {
+                    // Backward compatibility for earlier 6-column CSV rows without Timeframe
+                    String legacyStatus = parts[5].trim();
+                    String inferredTimeframe = "PAID".equalsIgnoreCase(legacyStatus) ? "1 hr(s)" : "-";
+                    rows.add(new String[]{
+                            parts[0].trim(),
+                            parts[1].trim(),
+                            parts[2].trim(),
+                            inferredTimeframe,
+                            parts[3].trim(),
+                            parts[4].trim(),
+                            legacyStatus
+                    });
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return rows;
+    }
+
+    /**
+     * Persists all transaction rows back to parking_records.csv.
+     */
+    private static synchronized void writeAllRecords(List<String[]> records) {
+        try (BufferedWriter writer = Files.newBufferedWriter(
+                CSV_PATH,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING
+        )) {
+            writer.write(CSV_HEADER);
+            writer.newLine();
+            for (String[] row : records) {
+                writer.write(String.join(",", row));
+                writer.newLine();
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    /**
+     * Prevents commas in text fields from corrupting CSV column alignment.
+     */
+    private static String sanitize(String value) {
+        if (value == null || value.trim().isEmpty()) return "-";
+        return value.trim().replace(",", " ");
+    }
+
+    /**
+     * Refreshes any currently open RecordsHistoryForm windows on the Swing EDT.
+     */
+    private static void notifyOpenForms() {
+        SwingUtilities.invokeLater(() -> {
+            for (RecordsHistoryForm form : new ArrayList<>(ACTIVE_INSTANCES)) {
+                form.refreshTable();
+            }
+        });
+    }
+
+    /**
+     * Reloads parking_records.csv, applies search and status filters,
+     * and updates the Total Records and Total Revenue counters.
+     */
+    public void refreshTable() {
+        if (tableModel == null) return;
+
+        String query = (txtSearch != null && txtSearch.getText() != null)
+                ? txtSearch.getText().trim().toLowerCase()
+                : "";
+        String statusFilter = (cmbStatusFilter != null && cmbStatusFilter.getSelectedItem() != null)
+                ? cmbStatusFilter.getSelectedItem().toString()
+                : "ALL";
+
+        List<String[]> records = readAllRecords();
+        tableModel.setRowCount(0);
+
+        int visibleCount = 0;
+        double paidRevenue = 0.0;
+
+        for (String[] row : records) {
+            String paymentId = row[0];
+            String slot = row[1];
+            String plate = row[2];
+            String timeframe = row[3];
+            String method = row[4];
+            String amountStr = row[5];
+            String status = row[6];
+
+            if (!"ALL".equalsIgnoreCase(statusFilter) && !status.equalsIgnoreCase(statusFilter)) {
+                continue;
+            }
+
+            if (!query.isEmpty()) {
+                boolean matches = paymentId.toLowerCase().contains(query)
+                        || slot.toLowerCase().contains(query)
+                        || plate.toLowerCase().contains(query)
+                        || timeframe.toLowerCase().contains(query)
+                        || method.toLowerCase().contains(query);
+                if (!matches) continue;
+            }
+
+            tableModel.addRow(new Object[]{paymentId, slot, plate, timeframe, method, amountStr, status});
+            visibleCount++;
+
+            if ("PAID".equalsIgnoreCase(status)) {
+                try {
+                    paidRevenue += Double.parseDouble(amountStr);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+
+        if (lblTotalRecords != null) {
+            lblTotalRecords.setText("Total Records: " + visibleCount);
+        }
+        if (lblTotalRevenue != null) {
+            lblTotalRevenue.setText(String.format("Total Revenue: PHP %.2f", paidRevenue));
+        }
+    }
+
+    /**
+     * Prompts for admin username and password authorization before confirming
+     * and clearing all saved records in parking_records.csv.
+     */
+    /**
+     * Prompts for admin username and password authorization before confirming
+     * and clearing settled (PAID) records while preserving active PENDING sessions.
      */
     private void handleClearHistory() {
+        JTextField txtAdminUser = new JTextField(15);
+        JPasswordField txtAdminPass = new JPasswordField(15);
+
+        JPanel authPanel = new JPanel(new GridLayout(0, 1, 4, 4));
+        authPanel.add(new JLabel("Enter administrator credentials to clear history:"));
+        authPanel.add(new JLabel("Admin Username:"));
+        authPanel.add(txtAdminUser);
+        authPanel.add(new JLabel("Admin Password:"));
+        authPanel.add(txtAdminPass);
+
+        int authResult = JOptionPane.showConfirmDialog(
+                mainPanel,
+                authPanel,
+                "Admin Authorization Required",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (authResult != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        String adminUser = txtAdminUser.getText() != null ? txtAdminUser.getText().trim() : "";
+        String adminPass = new String(txtAdminPass.getPassword());
+
+        if (!adminUser.equals("admin") || !adminPass.equals("admin123")) {
+            JOptionPane.showMessageDialog(
+                    mainPanel,
+                    "Invalid admin username or password. Clear history cancelled.",
+                    "Authorization Failed",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
         int confirm = JOptionPane.showConfirmDialog(
                 mainPanel,
-                "Are you sure you want to clear all parking and payment history records?",
+                "Admin verified. Clear all completed (PAID) parking and payment records?\n(Active PENDING vehicles will remain untouched.)",
                 "Confirm Clear History",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE
         );
 
         if (confirm == JOptionPane.YES_OPTION) {
-            sessionRecords.clear();
-            saveRecordsToFile();
-            txtSearch.setText("");
-            cmbStatusFilter.setSelectedIndex(0);
+            List<String[]> records = readAllRecords();
+            records.removeIf(row -> row.length >= 7 && "PAID".equalsIgnoreCase(row[6].trim()));
+            writeAllRecords(records);
             refreshTable();
-
-            JOptionPane.showMessageDialog(
-                    mainPanel,
-                    "All history records have been cleared.",
-                    "History Cleared",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
         }
     }
 
     /**
-     * Reads saved payment records from parking_records.csv into sessionRecords.
-     */
-    public static void loadRecordsFromFile() {
-        File file = new File(RECORDS_FILE);
-        sessionRecords.clear();
-        isLoadedFromFile = true;
-
-        if (!file.exists()) {
-            return; // No saved records yet on first run
-        }
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.trim().isEmpty() || line.startsWith("PaymentID,")) {
-                    continue; // Skip blank lines and CSV header
-                }
-                String[] parts = line.split(",");
-                if (parts.length >= 6) {
-                    String id = parts[0].trim();
-                    String slot = parts[1].trim();
-                    String plate = parts[2].trim();
-                    String method = parts[3].trim();
-                    double amount = Double.parseDouble(parts[4].trim());
-                    String status = parts[5].trim();
-                    sessionRecords.add(new Object[]{id, slot, plate, method, amount, status});
-                } else if (parts.length == 5) {
-                    // Backward compatibility for older 5-column CSV rows without plate number
-                    String id = parts[0].trim();
-                    String slot = parts[1].trim();
-                    String method = parts[2].trim();
-                    double amount = Double.parseDouble(parts[3].trim());
-                    String status = parts[4].trim();
-                    sessionRecords.add(new Object[]{id, slot, "N/A", method, amount, status});
-                }
-            }
-        } catch (IOException | NumberFormatException e) {
-            System.err.println("Error reading records file: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Writes all current sessionRecords to parking_records.csv so data persists on disk.
-     */
-    public static void saveRecordsToFile() {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(RECORDS_FILE))) {
-            writer.write("PaymentID,Slot,PlateNumber,Method,Amount,Status");
-            writer.newLine();
-            for (Object[] row : sessionRecords) {
-                writer.write(
-                        row[0] + "," +
-                                row[1] + "," +
-                                row[2] + "," +
-                                row[3] + "," +
-                                String.format("%.2f", ((Number) row[4]).doubleValue()) + "," +
-                                row[5]
-                );
-                writer.newLine();
-            }
-        } catch (IOException e) {
-            System.err.println("Error saving records file: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Allows CheckoutPaymentForm or SmartParking to log a pending or completed Payment
-     * into the history table and save it to disk immediately.
-     *
-     * @param payment The Payment transaction to record
-     * @param slotId  The parking slot ID associated with the ticket
-     */
-    public static void addPaymentRecord(Payment payment, String slotId) {
-        if (payment == null) return;
-
-        String id = payment.getPaymentID() != null ? payment.getPaymentID() : "N/A";
-        String slot = (slotId != null && !slotId.trim().isEmpty()) ? slotId : "N/A";
-        String plate = "N/A";
-        if (payment.getTicket() != null && payment.getTicket().getVehicle() != null
-                && payment.getTicket().getVehicle().getPlateNum() != null) {
-            plate = payment.getTicket().getVehicle().getPlateNum();
-        }
-        String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
-        double amount = payment.getTotalAmount();
-        String status = payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : "PENDING";
-
-        sessionRecords.add(new Object[]{id, slot, plate, method, amount, status});
-        saveRecordsToFile();
-    }
-
-    /**
-     * Updates an existing PENDING payment record to PAID once checkout is confirmed,
-     * saves the updated list to disk, or appends a new record if not found.
-     *
-     * @param updatedPayment The confirmed Payment transaction
-     */
-    public static void updatePaymentRecord(Payment updatedPayment) {
-        if (updatedPayment == null) return;
-
-        String targetId = updatedPayment.getPaymentID();
-        if (targetId != null) {
-            for (Object[] row : sessionRecords) {
-                if (targetId.equals(String.valueOf(row[0]))) {
-                    row[3] = updatedPayment.getPaymentMethod() != null
-                            ? updatedPayment.getPaymentMethod().name()
-                            : row[3];
-                    row[4] = updatedPayment.getTotalAmount();
-                    row[5] = updatedPayment.getPaymentStatus() != null
-                            ? updatedPayment.getPaymentStatus().name()
-                            : "PAID";
-                    saveRecordsToFile();
-                    return;
-                }
-            }
-        }
-
-        // Fallback: add as a new record if it was not logged during check-in
-        String slotId = (updatedPayment.getTicket() != null && updatedPayment.getTicket().getSlot() != null)
-                ? updatedPayment.getTicket().getSlot().getSlotID()
-                : "N/A";
-        addPaymentRecord(updatedPayment, slotId);
-    }
-
-    /**
-     * Filters sessionRecords by search keyword and status, updates the JTable,
-     * and recalculates the total record count and revenue footer labels.
-     */
-    private void refreshTable() {
-        tableModel.setRowCount(0);
-
-        String query = txtSearch.getText() != null ? txtSearch.getText().trim().toLowerCase() : "";
-        Object selectedObj = cmbStatusFilter.getSelectedItem();
-        String selectedStatus = selectedObj != null ? selectedObj.toString() : "ALL";
-
-        int visibleCount = 0;
-        double totalRevenue = 0.0;
-
-        for (Object[] row : sessionRecords) {
-            String paymentId = String.valueOf(row[0]);
-            String slot = String.valueOf(row[1]);
-            String plate = String.valueOf(row[2]);
-            String method = String.valueOf(row[3]);
-            double amount = (row[4] instanceof Number) ? ((Number) row[4]).doubleValue() : 0.0;
-            String status = String.valueOf(row[5]);
-            String amountStr = String.format("%.2f", amount);
-
-            // Check status filter
-            boolean matchesStatus = selectedStatus.equals("ALL") || status.equalsIgnoreCase(selectedStatus);
-
-            // Check search text against Payment ID, Slot, Plate Number, Method, Amount, or Status
-            boolean matchesSearch = query.isEmpty()
-                    || paymentId.toLowerCase().contains(query)
-                    || slot.toLowerCase().contains(query)
-                    || plate.toLowerCase().contains(query)
-                    || method.toLowerCase().contains(query)
-                    || amountStr.contains(query)
-                    || status.toLowerCase().contains(query);
-
-            if (matchesStatus && matchesSearch) {
-                tableModel.addRow(new Object[]{
-                        paymentId,
-                        slot,
-                        plate,
-                        method,
-                        amountStr,
-                        status
-                });
-                visibleCount++;
-
-                // Only count PAID transactions toward collected revenue
-                if (status.equalsIgnoreCase("PAID")) {
-                    totalRevenue += amount;
-                }
-            }
-        }
-
-        lblTotalRecords.setText("Total Records: " + visibleCount);
-        lblTotalRevenue.setText(String.format("Total Revenue: PHP %.2f", totalRevenue));
-    }
-
-    /**
-     * Exposes the root JPanel so SmartParking can open this screen.
+     * Exposes the root JPanel so SmartParking can launch this window.
      *
      * @return The root JPanel of RecordsHistoryForm
      */
@@ -377,11 +456,17 @@ public class RecordsHistoryForm {
      * Standalone entry point for testing RecordsHistoryForm independently.
      */
     public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {
+        }
+
         SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("Parking & Payment History");
+            JFrame frame = new JFrame();
+            BrandTheme.apply(frame, "Parking & Payment History");
             frame.setContentPane(new RecordsHistoryForm().getMainPanel());
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setMinimumSize(new Dimension(680, 440));
+            frame.setMinimumSize(new Dimension(740, 440));
             frame.pack();
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
