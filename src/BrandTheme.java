@@ -3,22 +3,12 @@ import javax.swing.*;
 import java.awt.*;
 import java.net.URL;
 
-/**
- * Centralizes window titles, header typography, brand colors, and the
- * COCO MARTEAM Smart Parking logo icon across all Swing JFrames without modifying .form layouts.
- */
 public class BrandTheme {
     public static final String APP_NAME = "COCO MARTEAM Smart Parking";
     public static final Color CHARCOAL_DARK = new Color(45, 50, 56);    // #2D3238
 
     private static Image cachedLogo;
 
-    /**
-     * Applies the branded window title and custom car-pin icon to a JFrame.
-     *
-     * @param frame       The JFrame window to brand
-     * @param screenTitle The specific screen name (e.g., "Login", "Dashboard")
-     */
     public static void apply(JFrame frame, String screenTitle) {
         if (frame == null) return;
         frame.setTitle(APP_NAME + " - " + screenTitle);

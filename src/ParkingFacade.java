@@ -1,10 +1,9 @@
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 /**
  * Structural Design Pattern (Facade Pattern).
  * Provides a simplified interface over VehicleFactory, Parking_Slot, Ticket,
- * Payment, and CSV persistence so Swing UI forms stay decoupled from backend logic.
+ * Payment, and RecordRepository so Swing UI forms stay decoupled from backend logic.
  * Also validates business rules and throws ParkingException on invalid operations.
  */
 public class ParkingFacade {
@@ -40,16 +39,16 @@ public class ParkingFacade {
             throw new ParkingException("Failed to assign vehicle " + vehicle.getPlateNum() + " to slot " + targetSlot.getSlotID() + ".");
         }
 
-        // Initialize the Ticket domain object
+        // Create the Ticket and a PENDING Payment (rate comes from the polymorphic vehicle.getHourlyRate())
         Ticket ticket = new Ticket(entryTime, vehicle, targetSlot);
-
-        // Initialize a PENDING Payment record using polymorphic vehicle.getHourlyRate()
-        String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-        Payment pendingPayment = new Payment(paymentId, ticket, vehicle.getHourlyRate(), Payment_Method.CASH);
+        Payment pendingPayment = new Payment(Payment.generateId(), ticket, vehicle.getHourlyRate(), Payment_Method.CASH);
         ticket.setPayment(pendingPayment);
 
-        // Persist initial PENDING transaction to parking_records.csv
-        RecordsHistoryForm.addPaymentRecord(pendingPayment, targetSlot.getSlotID());
+        // The slot keeps its active ticket until checkout
+        targetSlot.setCurrentTicket(ticket);
+
+        // Persist the initial PENDING transaction to parking_records.csv
+        RecordRepository.addPaymentRecord(pendingPayment, targetSlot.getSlotID());
         return ticket;
     }
 
@@ -77,7 +76,7 @@ public class ParkingFacade {
         payment.processPayment();
 
         // Update CSV record status to PAID and free the occupied parking slot
-        RecordsHistoryForm.updatePaymentRecord(payment);
+        RecordRepository.updatePaymentRecord(payment);
         if (payment.getTicket() != null && payment.getTicket().getSlot() != null) {
             payment.getTicket().getSlot().releaseSlot();
         }

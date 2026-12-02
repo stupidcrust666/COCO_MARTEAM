@@ -1,5 +1,4 @@
-// Structural Design Pattern (Decorator Pattern - Concrete Component).
-// Represents the standard unadjusted hourly parking fee before any discounts or surcharges.
+// standard unadjusted hourly parking fee prior to any discounts
 
 public class BaseParkingFee implements FeeComponent {
     private final double baseAmount;
