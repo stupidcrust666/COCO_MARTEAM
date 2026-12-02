@@ -188,7 +188,9 @@ public class RecordsHistoryForm {
         }
 
         String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
-        String amount = String.format("%.2f", payment.getTotalAmount());
+        String amount = (payment.getDiscountAmount() > 0)
+                ? String.format("%.2f (20%% Off)", payment.getTotalAmount())
+                : String.format("%.2f", payment.getTotalAmount());
         String status = payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : "PAID";
 
         boolean updated = false;
@@ -369,7 +371,8 @@ public class RecordsHistoryForm {
 
             if ("PAID".equalsIgnoreCase(status)) {
                 try {
-                    paidRevenue += Double.parseDouble(amountStr);
+                    String numericPart = amountStr.split("\\s+")[0];
+                    paidRevenue += Double.parseDouble(numericPart);
                 } catch (NumberFormatException ignored) {
                 }
             }

@@ -64,4 +64,8 @@ public class Payment {
     public Payment_Status getPaymentStatus() {
         return paymentStatus;
     }
+
+    public double getDiscountAmount() {
+        return discountAmount;
+    }
 }
