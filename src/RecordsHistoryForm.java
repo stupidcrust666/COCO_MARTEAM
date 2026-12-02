@@ -159,7 +159,7 @@ public class RecordsHistoryForm {
                 ? sanitize(payment.getTicket().getVehicle().getPlateNum())
                 : "-";
         String timeframe = "-"; // Updated with exact hours parked upon checkout
-        String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
+        String method = "-"; // Updated with chosen payment method upon checkout
         String amount = String.format("%.2f", payment.getTotalAmount());
         String status = payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : "PENDING";
 
