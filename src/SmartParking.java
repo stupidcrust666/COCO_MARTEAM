@@ -120,7 +120,9 @@ public class SmartParking {
     }
 
     private void handleCheckIn() {
-        String rawPlate = txtPlateNumber.getText() != null ? txtPlateNumber.getText().trim().toUpperCase() : "";
+        String rawPlate = txtPlateNumber.getText() != null
+                ? txtPlateNumber.getText().trim().toUpperCase().replace("-", " ").replaceAll("\\s+", " ")
+                : "";
 
         if (rawPlate.isEmpty()) {
             JOptionPane.showMessageDialog(

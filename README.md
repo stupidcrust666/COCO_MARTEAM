@@ -9,26 +9,35 @@
 
 ---
 
-A Java Swing desktop application designed for parking attendants and administrators to manage multi-zone vehicle check-ins, real-time slot availability, automated fee calculation with PWD/Senior discounts, payment processing, and persistent transaction history.
+A Java Swing desktop application designed for parking attendants and administrators to manage multi-zone vehicle check-ins, real-time slot availability, shift handovers, automated fee calculation with PWD/Senior discounts, payment processing, and persistent transaction history.
 
 ---
 
 ## Features & System Requirements Coverage
 
 ### 1. Multi-Screen Navigable GUI (`javax.swing`)
-- **Native Look & Feel & Branding (`Main`, `BrandTheme`)**: Applies the operating system's native UI theme (`UIManager`), custom window titles, header typography, and the COCO MARTEAM logo icon across all frames.
-- **Login Screen (`LoginForm`)**: Authenticates parking attendants and administrators with a password visibility toggle and input validation before granting access to the dashboard.
-- **Parking Dashboard (`SmartParking`)**: Displays live occupancy across 10 typed slots (`C-01` to `C-04` for Cars, `M-01` to `M-04` for Motorcycles, and `V-01` to `V-02` for Vans) with color-coded status indicators (`AVAILABLE` / `OCCUPIED`), enforces vehicle-slot type matching and duplicate plate prevention via `ParkingFacade`, and tracks available capacity.
-- **Checkout & Payment (`CheckoutPaymentForm`)**: Calculates parking duration (with a 1-hour minimum charge) using polymorphic rates from `Vehicle` subclasses (`PHP 20.00/hr` Motorcycle, `PHP 40.00/hr` Car, `PHP 60.00/hr` Van), dynamically applies a 20% PWD/Senior Citizen discount via the Decorator pattern, processes payments (`CASH`, `GCASH`, `PAYMAYA`, `CREDIT_CARD`, `DEBIT_CARD`), and releases the slot only after payment is confirmed.
-- **Parking & Payment History (`RecordsHistoryForm`)**: Displays all `PENDING` and `PAID` transactions with parking duration (`Timeframe`), color-coded statuses, live keyword search, status filtering, automatic `PAID` revenue totals, and an administrator-protected **Clear History** utility that purges settled `PAID` records while preserving active `PENDING` sessions.
+- **Native Look & Feel & Branding (`Main`, `BrandTheme`)**: Applies the operating system's native UI theme (`UIManager`), custom window titles, 18pt bold header typography, and the COCO MARTEAM logo icon across all frames.
+- **Login Screen (`LoginForm`)**: Authenticates parking attendants and administrators with input validation, a `Show Password` toggle, a `Clear` button, and Enter-key submission before launching the dashboard.
+- **Parking Dashboard & Shift Continuity (`SmartParking`)**:
+    - Displays live occupancy across 10 typed slots (`C-01` to `C-04` for Cars, `M-01` to `M-04` for Motorcycles, and `V-01` to `V-02` for Vans) with color-coded status indicators (`AVAILABLE` in green / `OCCUPIED` in red) and a real-time availability counter.
+    - Enforces 3-to-8 character alphanumeric plate validation, duplicate active plate prevention, and vehicle-to-slot zone matching via `ParkingFacade`.
+    - Tracks active sessions in `HashMap` collections keyed by `Slot ID` (`activeTickets`, `activeTicketIds`, `activeEntryTimes`, `activePayments`) and prompts a shift-handover warning on **Logout**, keeping active parked vehicles intact across attendant logins within the same running session.
+- **Checkout & Payment (`CheckoutPaymentForm`)**:
+    - Calculates parking duration using a 1-hour minimum charge billed per hour or fraction thereof (`Math.ceil`) with polymorphic hourly rates (`PHP 20.00/hr` Motorcycle, `PHP 40.00/hr` Car, `PHP 60.00/hr` Van).
+    - Dynamically applies a **20% PWD/Senior Citizen discount** via the Decorator pattern, recalculating the payable total in real time when toggled.
+    - Processes payments across `CASH`, `GCASH`, `PAYMAYA`, `CREDIT_CARD`, and `DEBIT_CARD`, displays a confirmation receipt, and releases the slot only upon payment confirmation (cancelling or closing the window keeps the slot `OCCUPIED` and the record `PENDING`).
+- **Parking & Payment History (`RecordsHistoryForm`)**:
+    - Displays `PENDING` and `PAID` transactions with color-coded statuses, showing `"-"` placeholders for `Timeframe` and `Method` while a vehicle is still parked and appending `(20% Off)` in the `Amount (PHP)` column when a discount is applied.
+    - Provides live keyword search across `Payment ID`, `Slot`, `Plate Number`, `Timeframe`, and `Method` (excluding `Amount` and `Status`), a status filter dropdown (`ALL`, `PAID`, `PENDING`), and a **Refresh** button that resets both filters.
+    - Computes real-time `Total Revenue` from settled `PAID` records and includes an administrator-protected **Clear History** utility that deletes settled `PAID` records while preserving active `PENDING` sessions.
 
 ### 2. Persistent File Reading & Writing (`java.nio.file` / `java.io`)
-- Automatically writes every new check-in (`PENDING`) and updates completed checkouts (`PAID`) with billed duration in **`parking_records.csv`** via `BufferedWriter` (`Files.newBufferedWriter`).
-- Automatically reads saved records from **`parking_records.csv`** via `BufferedReader` (`Files.newBufferedReader`) upon startup and refresh so transaction logs persist across sessions, while purging orphaned `PENDING` rows from closed sessions when slots reset on launch.
+- Automatically writes new check-ins (`PENDING`) and updates completed checkouts (`PAID`) with billed duration, chosen payment method, and discount tags in **`parking_records.csv`** via `BufferedWriter` (`Files.newBufferedWriter`).
+- Automatically reads saved records from **`parking_records.csv`** via `BufferedReader` (`Files.newBufferedReader`) on startup and refresh, while running `RecordsHistoryForm.clearPendingRecords()` once in `SmartParking`'s `static` initializer block so orphaned `PENDING` records from closed sessions are purged when slots reset on application launch.
 
 ### 3. Interactive User Feedback & Exception Handling (`JOptionPane`, `ParkingException`)
-- Custom checked exception (`ParkingException`) thrown by `ParkingFacade` for business-rule violations (empty plates, occupied slots, vehicle-slot type mismatches, and duplicate payment settlements).
-- Input validation alerts, administrator authorization prompts, and digital payment receipts upon successful check-in, checkout, history clearing, and logout.
+- Custom checked exception (`ParkingException`) thrown by `ParkingFacade` for domain rule violations (empty plates, occupied slots, vehicle-slot zone mismatches, and duplicate payment settlements).
+- Input validation warnings, shift-handover logout confirmations, administrator authorization prompts, and digital payment receipts upon successful check-in, checkout, history clearing, and logout.
 
 ---
 
