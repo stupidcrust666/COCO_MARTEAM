@@ -133,10 +133,10 @@ public class SmartParking {
             return;
         }
 
-        if (rawPlate.length() < 3 || !rawPlate.matches("[A-Z0-9 -]+")) {
+        if (rawPlate.length() < 3 || rawPlate.length() > 8 || !rawPlate.matches("[A-Z0-9 -]+")) {
             JOptionPane.showMessageDialog(
                     mainPanel,
-                    "Plate number must be at least 3 characters (letters, numbers, spaces, or hyphens only).",
+                    "Plate number must be 3 to 8 characters (letters, numbers, spaces, or hyphens only).",
                     "Invalid Plate Format",
                     JOptionPane.WARNING_MESSAGE
             );
