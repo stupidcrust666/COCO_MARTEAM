@@ -383,10 +383,7 @@ public class RecordsHistoryForm {
         }
     }
 
-    /**
-     * Prompts for admin username and password authorization before confirming
-     * and clearing all saved records in parking_records.csv.
-     */
+
     /**
      * Prompts for admin username and password authorization before confirming
      * and clearing settled (PAID) records while preserving active PENDING sessions.
