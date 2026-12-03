@@ -1,7 +1,3 @@
-/**
- * Concrete subclass representing a large passenger or cargo Van.
- * Demonstrates inheritance and polymorphic rate calculation.
- */
 public class Van extends Vehicle {
 
     public Van(String plateNum) {

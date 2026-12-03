@@ -1,7 +1,3 @@
-/**
- * Represents a single typed parking slot in the facility.
- * The slot remembers its own vehicle and active Ticket, so no outside lookup table is needed.
- */
 public class Parking_Slot {
     private final String slotID;
     private final Vehicle_Type allowedType;

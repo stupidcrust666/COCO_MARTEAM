@@ -1,10 +1,6 @@
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-/**
- * Represents an active or completed parking ticket linking a Vehicle,
- * a Parking_Slot, timestamps, and a 1-to-1 Payment record.
- */
 public class Ticket {
     private final LocalDateTime entryTime;
     private LocalDateTime exitTime;
@@ -19,25 +15,16 @@ public class Ticket {
         this.slot = slot;
     }
 
-    /**
-     * Hours parked so far (entry until exit, or until now if the vehicle has not exited).
-     */
-    public double getDuration() {
+public double getDuration() {
         LocalDateTime endTime = (exitTime == null) ? LocalDateTime.now() : exitTime;
         return Duration.between(entryTime, endTime).toMinutes() / 60.0;
     }
 
-    /**
-     * Hours that are actually charged: rounded up, with a minimum of 1 hour.
-     */
-    public long getBilledHours() {
+public long getBilledHours() {
         return (long) Math.max(1.0, Math.ceil(getDuration()));
     }
 
-    /**
-     * Ticket ID shown to the attendant, derived from the linked Payment ID (PAY-XXXXXX -> TKT-XXXXXX).
-     */
-    public String getTicketId() {
+public String getTicketId() {
         if (payment == null || payment.getPaymentID() == null) {
             return "TKT-ACTIVE";
         }

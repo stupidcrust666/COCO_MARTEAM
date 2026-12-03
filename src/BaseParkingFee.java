@@ -1,5 +1,3 @@
-// standard unadjusted hourly parking fee prior to any discounts
-
 public class BaseParkingFee implements FeeComponent {
     private final double baseAmount;
 

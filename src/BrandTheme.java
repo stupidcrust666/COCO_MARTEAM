@@ -5,7 +5,7 @@ import java.net.URL;
 
 public class BrandTheme {
     public static final String APP_NAME = "COCO MARTEAM Smart Parking";
-    public static final Color CHARCOAL_DARK = new Color(45, 50, 56);    // #2D3238
+    public static final Color CHARCOAL_DARK = new Color(45, 50, 56);    
 
     private static Image cachedLogo;
 
@@ -19,14 +19,7 @@ public class BrandTheme {
         }
     }
 
-    /**
-     * Recursively scans a container for top screen header JLabels
-     * (e.g., "Smart Parking Dashboard", "Parking and Payment History")
-     * and applies a larger 18pt bold font without requiring .form field bindings.
-     *
-     * @param root The root JPanel (mainPanel) of the form
-     */
-    public static void styleHeaders(Container root) {
+public static void styleHeaders(Container root) {
         if (root == null) return;
 
         for (Component comp : root.getComponents()) {
@@ -47,13 +40,7 @@ public class BrandTheme {
         }
     }
 
-    /**
-     * Loads /logo.png or /logo.jpg from src/, strips near-black background pixels,
-     * and crops tightly around the car-pin emblem for crisp title-bar rendering.
-     *
-     * @return The processed square logo Image, or null if not found
-     */
-    public static Image getLogoImage() {
+public static Image getLogoImage() {
         if (cachedLogo != null) {
             return cachedLogo;
         }

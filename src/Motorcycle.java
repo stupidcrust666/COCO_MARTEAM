@@ -1,7 +1,3 @@
-/**
- * Concrete subclass representing a two-wheeled Motorcycle.
- * Demonstrates inheritance and polymorphic rate calculation.
- */
 public class Motorcycle extends Vehicle {
 
     public Motorcycle(String plateNum) {

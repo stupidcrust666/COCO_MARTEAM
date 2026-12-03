@@ -1,7 +1,3 @@
-/**
- * Abstract base class representing a parked vehicle.
- * Enforces polymorphic hourly rate and category resolution across concrete subclasses.
- */
 public abstract class Vehicle {
     private final String plateNum;
     private final Vehicle_Type vehicleType;

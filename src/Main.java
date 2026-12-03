@@ -1,7 +1,5 @@
 import javax.swing.*;
 
-// entry point for Smart Parking System
-
 public class Main {
 
     public static void main(String[] args) {

@@ -6,14 +6,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.List;
 
-/**
- * Displays persistent parking and payment transaction history. The records themselves are
- * read and written by RecordRepository (parking_records.csv); this class only shows them.
- * Supports live search by Payment ID, Slot, Plate Number, Timeframe, or Method, status filtering
- * (ALL/PAID/PENDING), and requires admin authorization to clear records.
- */
 public class RecordsHistoryForm {
-    // Swing UI components bound to RecordsHistoryForm.form
+    
     private JPanel mainPanel;
     private JTextField txtSearch;
     private JComboBox<String> cmbStatusFilter;
@@ -26,15 +20,11 @@ public class RecordsHistoryForm {
 
     private DefaultTableModel tableModel;
 
-    /**
-     * Initializes the history table, status filter, search bar, and action buttons.
-     */
-    public RecordsHistoryForm() {
+public RecordsHistoryForm() {
         cmbStatusFilter.setModel(new DefaultComboBoxModel<>(new String[]{"ALL", "PAID", "PENDING"}));
         cmbStatusFilter.addActionListener(e -> refreshTable());
 
-        // 7 read-only columns, including the Timeframe (hours parked) column
-        String[] columns = {"Payment ID", "Slot", "Plate Number", "Timeframe", "Method", "Amount (PHP)", "Status"};
+String[] columns = {"Payment ID", "Slot", "Plate Number", "Timeframe", "Method", "Amount (PHP)", "Status"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -48,8 +38,7 @@ public class RecordsHistoryForm {
         tblRecords.setRowHeight(24);
         configureStatusRenderer();
 
-        // Live search filtering as the user types
-        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
+txtSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
                 refreshTable();
@@ -66,8 +55,7 @@ public class RecordsHistoryForm {
             }
         });
 
-        // Reset search input and status filter to ALL, then reload records from the CSV
-        btnRefresh.addActionListener(e -> {
+btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cmbStatusFilter.setSelectedItem("ALL");
             refreshTable();
@@ -82,16 +70,12 @@ public class RecordsHistoryForm {
             }
         });
 
-        // Enlarge and bold the top Parking and Payment History header label
-        BrandTheme.styleHeaders(mainPanel);
+BrandTheme.styleHeaders(mainPanel);
 
         refreshTable();
     }
 
-    /**
-     * Color-codes the Status column (index 6: green for PAID, amber-orange for PENDING).
-     */
-    private void configureStatusRenderer() {
+private void configureStatusRenderer() {
         tblRecords.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
@@ -116,11 +100,7 @@ public class RecordsHistoryForm {
         });
     }
 
-    /**
-     * Reloads the records, applies the search and status filters,
-     * and updates the Total Records and Total Revenue counters.
-     */
-    public void refreshTable() {
+public void refreshTable() {
         String query = txtSearch.getText() != null ? txtSearch.getText().trim().toLowerCase() : "";
         String statusFilter = cmbStatusFilter.getSelectedItem() != null
                 ? cmbStatusFilter.getSelectedItem().toString()
@@ -159,7 +139,7 @@ public class RecordsHistoryForm {
 
             if ("PAID".equalsIgnoreCase(status)) {
                 try {
-                    // Amount may carry a label such as "96.00 (20% Off)", so read only the number
+                    
                     String numericPart = amountText.split("\\s+")[0];
                     paidRevenue += Double.parseDouble(numericPart);
                 } catch (NumberFormatException ignored) {
@@ -171,11 +151,7 @@ public class RecordsHistoryForm {
         lblTotalRevenue.setText(String.format("Total Revenue: PHP %.2f", paidRevenue));
     }
 
-    /**
-     * Prompts for admin username and password authorization before confirming
-     * and clearing settled (PAID) records while preserving active PENDING sessions.
-     */
-    private void handleClearHistory() {
+private void handleClearHistory() {
         JTextField txtAdminUser = new JTextField(15);
         JPasswordField txtAdminPass = new JPasswordField(15);
 
@@ -225,19 +201,11 @@ public class RecordsHistoryForm {
         }
     }
 
-    /**
-     * Exposes the root JPanel so SmartParking can launch this window.
-     *
-     * @return The root JPanel of RecordsHistoryForm
-     */
-    public JPanel getMainPanel() {
+public JPanel getMainPanel() {
         return mainPanel;
     }
 
-    /**
-     * Standalone entry point for testing RecordsHistoryForm independently.
-     */
-    public static void main(String[] args) {
+public static void main(String[] args) {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) {
