@@ -228,6 +228,9 @@ Ticket ticket = selectedSlot.getCurrentTicket();
 
 private void openHistory() {
         if (historyFrame != null && historyFrame.isDisplayable()) {
+            if ((historyFrame.getExtendedState() & JFrame.ICONIFIED) != 0) {
+                historyFrame.setExtendedState(JFrame.NORMAL);
+            }
             historyFrame.toFront();
             return;
         }
