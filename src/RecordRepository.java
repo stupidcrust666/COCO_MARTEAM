@@ -176,5 +176,19 @@ public class RecordRepository {
         if (value == null || value.trim().isEmpty()) return "-";
         return value.trim().replace(",", " ");
     }
+
+    public static double calculatePaidRevenue(List<String[]> records) {
+        double total = 0.0;
+        for (String[] row : records) {
+            if (row.length >= 7 && "PAID".equalsIgnoreCase(row[6])) {
+                try {
+                    String numericPart = row[5].split("\\s+")[0];
+                    total += Double.parseDouble(numericPart);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return total;
+    }
 }
  

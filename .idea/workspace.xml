@@ -4,17 +4,39 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="7f0d4799-a131-42d5-8126-f028c7c61be3" name="Changes" comment="04:28 11/15/26 by enzo">
+    <list default="true" id="7f0d4799-a131-42d5-8126-f028c7c61be3" name="Changes" comment="improved code">
+      <change afterPath="$PROJECT_DIR$/src/DriverKioskSearchForm.form" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/DriverKioskSearchForm.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/DriverParkingMapForm.form" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/DriverParkingMapForm.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/DriverTicketDetailsForm.form" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/DriverTicketDetailsForm.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/ParkingLotAnimatorPanel.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/VehicleSpriteManager.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/car.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/car2.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/car3.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/motorcycle.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/motorcycle2.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/motorcycle3.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/parking_slot.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/poster.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/van.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/van2.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/van3.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/images/van4.png" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Discountable.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Discountable.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Driver.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Driver.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Parking_Attendant.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Parking_Attendant.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Parking_Lot.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Parking_Lot.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Parking_Slot.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Parking_Slot.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/BrandTheme.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/BrandTheme.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/CheckoutPaymentForm.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/CheckoutPaymentForm.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/LoginForm.form" beforeDir="false" afterPath="$PROJECT_DIR$/src/LoginForm.form" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/LoginForm.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/LoginForm.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/Main.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Main.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/Payment.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Payment.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Prioritizable.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Prioritizable.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/RecordRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/RecordRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/RecordsHistoryForm.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/RecordsHistoryForm.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/SmartParking.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/SmartParking.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/Ticket.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Ticket.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/Vehicle_Type.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/Vehicle_Type.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/logo.png" beforeDir="false" afterPath="$PROJECT_DIR$/src/images/logo.png" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -24,12 +46,17 @@
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
       <list>
-        <option value="Class" />
         <option value="Enum" />
+        <option value="Class" />
       </list>
     </option>
   </component>
   <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="local-comments" />
+      </map>
+    </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
@@ -38,12 +65,12 @@
     &quot;assignee&quot;: &quot;myrfel&quot;
   }
 }</component>
-  <component name="GithubPullRequestsUISettings"><![CDATA[{
-  "selectedUrlAndAccountId": {
-    "url": "https://github.com/stupidcrust666/COCO_MARTEAM",
-    "accountId": "55736699-4b0d-422a-99ad-f2245656d099"
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/stupidcrust666/COCO_MARTEAM.git&quot;,
+    &quot;accountId&quot;: &quot;f8b722c6-68a4-4001-a0fa-935887cda5b5&quot;
   }
-}]]></component>
+}</component>
   <component name="MarkdownSettingsMigration">
     <option name="stateVersion" value="1" />
   </component>
@@ -118,31 +145,61 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "RunOnceActivity.OpenProjectViewOnStart": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "main",
-    "ignore.virus.scanning.warn.message": "true",
-    "kotlin-language-version-configured": "true",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.jshint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.jshint": "",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Application.Main.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;local-comments&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/Alyanna Lumapak/IdeaProjects/COCO_MARTEAM/src/images&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;org.jetbrains.plugins.github.ui.GithubSettingsConfigurable&quot;,
+    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="C:\Users\Alyanna Lumapak\IdeaProjects\COCO_MARTEAM\src\images" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\Alyanna Lumapak\IdeaProjects\COCO_MARTEAM\src\images" />
+      <recent name="C:\Users\Alyanna Lumapak\IdeaProjects\COCO_MARTEAM\src" />
+    </key>
+  </component>
+  <component name="RunManager">
+    <configuration name="Main" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="Main" />
+      <module name="Coco_Marteam" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Application.Main" />
+        <item itemvalue="Application.Main" />
+        <item itemvalue="Application.Main" />
+      </list>
+    </recent_temporary>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-jdk-30f59d01ecdd-a203e0a19954-intellij.indexing.shared.core-IU-262.10968.63" />
-        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.10968.63" />
+        <option value="bundled-jdk-30f59d01ecdd-34e2839f716b-intellij.indexing.shared.core-IU-262.9437.185" />
+        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.9437.185" />
       </set>
     </attachedChunks>
   </component>

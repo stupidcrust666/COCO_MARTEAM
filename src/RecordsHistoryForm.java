@@ -4,13 +4,11 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Displays persistent parking and payment transaction history. The records themselves are
- * read and written by RecordRepository (parking_records.csv); this class only shows them.
- * Supports live search by Payment ID, Slot, Plate Number, Timeframe, or Method, status filtering
- * (ALL/PAID/PENDING), and requires admin authorization to clear records.
+ * Displays persistent parking and payment transaction history from RecordRepository.
  */
 public class RecordsHistoryForm {
     // Swing UI components bound to RecordsHistoryForm.form
@@ -26,14 +24,10 @@ public class RecordsHistoryForm {
 
     private DefaultTableModel tableModel;
 
-    /**
-     * Initializes the history table, status filter, search bar, and action buttons.
-     */
     public RecordsHistoryForm() {
         cmbStatusFilter.setModel(new DefaultComboBoxModel<>(new String[]{"ALL", "PAID", "PENDING"}));
         cmbStatusFilter.addActionListener(e -> refreshTable());
 
-        // 7 read-only columns, including the Timeframe (hours parked) column
         String[] columns = {"Payment ID", "Slot", "Plate Number", "Timeframe", "Method", "Amount (PHP)", "Status"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -48,7 +42,6 @@ public class RecordsHistoryForm {
         tblRecords.setRowHeight(24);
         configureStatusRenderer();
 
-        // Live search filtering as the user types
         txtSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -66,7 +59,6 @@ public class RecordsHistoryForm {
             }
         });
 
-        // Reset search input and status filter to ALL, then reload records from the CSV
         btnRefresh.addActionListener(e -> {
             txtSearch.setText("");
             cmbStatusFilter.setSelectedItem("ALL");
@@ -74,23 +66,15 @@ public class RecordsHistoryForm {
         });
 
         btnClear.addActionListener(e -> handleClearHistory());
-
         btnClose.addActionListener(e -> {
             Window window = SwingUtilities.getWindowAncestor(mainPanel);
-            if (window != null) {
-                window.dispose();
-            }
+            if (window != null) window.dispose();
         });
 
-        // Enlarge and bold the top Parking and Payment History header label
         BrandTheme.styleHeaders(mainPanel);
-
         refreshTable();
     }
 
-    /**
-     * Color-codes the Status column (index 6: green for PAID, amber-orange for PENDING).
-     */
     private void configureStatusRenderer() {
         tblRecords.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
@@ -116,10 +100,6 @@ public class RecordsHistoryForm {
         });
     }
 
-    /**
-     * Reloads the records, applies the search and status filters,
-     * and updates the Total Records and Total Revenue counters.
-     */
     public void refreshTable() {
         String query = txtSearch.getText() != null ? txtSearch.getText().trim().toLowerCase() : "";
         String statusFilter = cmbStatusFilter.getSelectedItem() != null
@@ -127,54 +107,30 @@ public class RecordsHistoryForm {
                 : "ALL";
 
         List<String[]> records = RecordRepository.readAllRecords();
+        List<String[]> filteredRecords = new ArrayList<>();
         tableModel.setRowCount(0);
 
-        int visibleCount = 0;
-        double paidRevenue = 0.0;
-
         for (String[] row : records) {
-            String paymentId = row[0];
-            String slot = row[1];
-            String plate = row[2];
-            String timeframe = row[3];
-            String method = row[4];
-            String amountText = row[5];
-            String status = row[6];
-
-            if (!"ALL".equalsIgnoreCase(statusFilter) && !status.equalsIgnoreCase(statusFilter)) {
+            if (!"ALL".equalsIgnoreCase(statusFilter) && !row[6].equalsIgnoreCase(statusFilter)) {
                 continue;
             }
-
             if (!query.isEmpty()) {
-                boolean matches = paymentId.toLowerCase().contains(query)
-                        || slot.toLowerCase().contains(query)
-                        || plate.toLowerCase().contains(query)
-                        || timeframe.toLowerCase().contains(query)
-                        || method.toLowerCase().contains(query);
+                boolean matches = row[0].toLowerCase().contains(query)
+                        || row[1].toLowerCase().contains(query)
+                        || row[2].toLowerCase().contains(query)
+                        || row[3].toLowerCase().contains(query)
+                        || row[4].toLowerCase().contains(query);
                 if (!matches) continue;
             }
-
-            tableModel.addRow(new Object[]{paymentId, slot, plate, timeframe, method, amountText, status});
-            visibleCount++;
-
-            if ("PAID".equalsIgnoreCase(status)) {
-                try {
-                    // Amount may carry a label such as "96.00 (20% Off)", so read only the number
-                    String numericPart = amountText.split("\\s+")[0];
-                    paidRevenue += Double.parseDouble(numericPart);
-                } catch (NumberFormatException ignored) {
-                }
-            }
+            filteredRecords.add(row);
+            tableModel.addRow(new Object[]{row[0], row[1], row[2], row[3], row[4], row[5], row[6]});
         }
 
-        lblTotalRecords.setText("Total Records: " + visibleCount);
+        double paidRevenue = RecordRepository.calculatePaidRevenue(filteredRecords);
+        lblTotalRecords.setText("Total Records: " + filteredRecords.size());
         lblTotalRevenue.setText(String.format("Total Revenue: PHP %.2f", paidRevenue));
     }
 
-    /**
-     * Prompts for admin username and password authorization before confirming
-     * and clearing settled (PAID) records while preserving active PENDING sessions.
-     */
     private void handleClearHistory() {
         JTextField txtAdminUser = new JTextField(15);
         JPasswordField txtAdminPass = new JPasswordField(15);
@@ -194,14 +150,12 @@ public class RecordsHistoryForm {
                 JOptionPane.WARNING_MESSAGE
         );
 
-        if (authResult != JOptionPane.OK_OPTION) {
-            return;
-        }
+        if (authResult != JOptionPane.OK_OPTION) return;
 
         String adminUser = txtAdminUser.getText() != null ? txtAdminUser.getText().trim() : "";
         String adminPass = new String(txtAdminPass.getPassword());
 
-        if (!adminUser.equals("admin") || !adminPass.equals("admin123")) {
+        if (!BrandTheme.authenticateAdmin(adminUser, adminPass)) {
             JOptionPane.showMessageDialog(
                     mainPanel,
                     "Invalid admin username or password. Clear history cancelled.",
@@ -225,33 +179,7 @@ public class RecordsHistoryForm {
         }
     }
 
-    /**
-     * Exposes the root JPanel so SmartParking can launch this window.
-     *
-     * @return The root JPanel of RecordsHistoryForm
-     */
     public JPanel getMainPanel() {
         return mainPanel;
-    }
-
-    /**
-     * Standalone entry point for testing RecordsHistoryForm independently.
-     */
-    public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-        }
-
-        SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame();
-            BrandTheme.apply(frame, "Parking & Payment History");
-            frame.setContentPane(new RecordsHistoryForm().getMainPanel());
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setMinimumSize(new Dimension(740, 440));
-            frame.pack();
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
-        });
     }
 }

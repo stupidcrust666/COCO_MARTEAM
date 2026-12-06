@@ -11,14 +11,13 @@ public class Main {
         }
 
         SwingUtilities.invokeLater(() -> {
-            JFrame loginFrame = new JFrame();
-            BrandTheme.apply(loginFrame, "Login");
-            loginFrame.setContentPane(new LoginForm().getMainPanel());
-            loginFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            loginFrame.pack();
-            loginFrame.setSize(420, 260);
-            loginFrame.setLocationRelativeTo(null);
-            loginFrame.setVisible(true);
+            JFrame frame = new JFrame();
+            BrandTheme.apply(frame, "Login");
+            frame.setContentPane(new LoginForm().getMainPanel());
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
         });
     }
 }

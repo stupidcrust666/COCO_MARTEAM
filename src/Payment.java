@@ -26,7 +26,7 @@ public class Payment {
      * Generates a short unique Payment ID such as PAY-3F9A2C.
      */
     public static String generateId() {
-        return "PAY-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        return "PAY-" + UUID.randomUUID().toString().substring(0, 3).toUpperCase();
     }
 
     /**
