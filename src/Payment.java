@@ -1,5 +1,8 @@
 import java.util.UUID;
 
+/**
+ * Represents a parking payment transaction linked 1-to-1 with a Ticket.
+ */
 public class Payment {
     private final String paymentID;
     private final Ticket ticket;
@@ -19,11 +22,17 @@ public class Payment {
         this.totalAmount = calculateTotal();
     }
 
-public static String generateId() {
-        return "PAY-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    /**
+     * Generates a short unique Payment ID such as PAY-3F9A2C.
+     */
+    public static String generateId() {
+        return "PAY-" + UUID.randomUUID().toString().substring(0, 3).toUpperCase();
     }
 
-public double calculateTotal() {
+    /**
+     * Total = billed hours (minimum 1) x hourly rate, minus any discount.
+     */
+    public double calculateTotal() {
         if (ticket == null) {
             return 0.0;
         }
@@ -32,7 +41,10 @@ public double calculateTotal() {
         return this.totalAmount;
     }
 
-public void applyDiscount(double discountRate) {
+    /**
+     * Applies a discount rate (for example 0.20 for 20%) to the undiscounted amount.
+     */
+    public void applyDiscount(double discountRate) {
         if (ticket == null) {
             return;
         }
@@ -73,3 +85,4 @@ public void applyDiscount(double discountRate) {
         return discountAmount;
     }
 }
+ 

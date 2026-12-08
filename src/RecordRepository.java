@@ -7,12 +7,23 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Handles all reading and writing of parking_records.csv so the Swing forms and the
+ * ParkingFacade never deal with file handling directly.
+ *
+ * Each record is a String array with 7 columns:
+ * [0] PaymentID, [1] Slot, [2] PlateNumber, [3] Timeframe, [4] Method, [5] Amount, [6] Status
+ */
 public class RecordRepository {
     private static final String CSV_FILE = "parking_records.csv";
     private static final String CSV_HEADER = "PaymentID,Slot,PlateNumber,Timeframe,Method,Amount,Status";
     private static final int COLUMN_COUNT = 7;
 
-public static void addPaymentRecord(Payment payment, String slotId) {
+    /**
+     * Appends a new PENDING payment record at check-in.
+     * Timeframe and Method are filled in later, when checkout is confirmed.
+     */
+    public static void addPaymentRecord(Payment payment, String slotId) {
         if (payment == null) return;
 
         List<String[]> records = readAllRecords();
@@ -28,7 +39,11 @@ public static void addPaymentRecord(Payment payment, String slotId) {
         writeAllRecords(records);
     }
 
-public static void updatePaymentRecord(Payment payment) {
+    /**
+     * Updates the matching record once checkout is confirmed: records the hours parked,
+     * the payment method, the final amount, and the PAID status.
+     */
+    public static void updatePaymentRecord(Payment payment) {
         if (payment == null || payment.getPaymentID() == null) return;
 
         List<String[]> records = readAllRecords();
@@ -39,7 +54,7 @@ public static void updatePaymentRecord(Payment payment) {
             timeframe = payment.getTicket().getBilledHours() + " hr(s)";
         }
         String method = payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : "CASH";
-        
+        // Discounted payments are labeled, e.g. "96.00 (20% Off)"
         String amount = String.format("%.2f", payment.getTotalAmount());
         if (payment.getDiscountAmount() > 0) {
             amount = amount + " (20% Off)";
@@ -58,7 +73,8 @@ public static void updatePaymentRecord(Payment payment) {
             }
         }
 
-if (!updated) {
+        // Fallback: append a new row if the record was not found
+        if (!updated) {
             String slot = "-";
             if (payment.getTicket() != null && payment.getTicket().getSlot() != null) {
                 slot = payment.getTicket().getSlot().getSlotID();
@@ -68,15 +84,26 @@ if (!updated) {
         writeAllRecords(records);
     }
 
-public static void clearPendingRecords() {
+    /**
+     * Removes unfinished PENDING records left over from a previous run
+     * (parking slots always start empty when the program starts).
+     */
+    public static void clearPendingRecords() {
         removeByStatus("PENDING");
     }
 
-public static void clearPaidRecords() {
+    /**
+     * Removes all settled PAID records. Active PENDING records stay untouched.
+     */
+    public static void clearPaidRecords() {
         removeByStatus("PAID");
     }
 
-public static List<String[]> readAllRecords() {
+    /**
+     * Reads every record from the CSV file. Older 6-column rows (without Timeframe)
+     * are converted to the 7-column format. Returns an empty list if the file does not exist.
+     */
+    public static List<String[]> readAllRecords() {
         List<String[]> rows = new ArrayList<>();
         File file = new File(CSV_FILE);
         if (!file.exists()) {
@@ -98,7 +125,7 @@ public static List<String[]> readAllRecords() {
                 if (parts.length >= COLUMN_COUNT) {
                     rows.add(new String[]{parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]});
                 } else if (parts.length == 6) {
-                    
+                    // Older rows had no Timeframe column
                     String timeframe = "PAID".equalsIgnoreCase(parts[5]) ? "1 hr(s)" : "-";
                     rows.add(new String[]{parts[0], parts[1], parts[2], timeframe, parts[3], parts[4], parts[5]});
                 }
@@ -142,8 +169,26 @@ public static List<String[]> readAllRecords() {
         return "-";
     }
 
-private static String clean(String value) {
+    /**
+     * Replaces commas so a value can never break the CSV columns; empty values become "-".
+     */
+    private static String clean(String value) {
         if (value == null || value.trim().isEmpty()) return "-";
         return value.trim().replace(",", " ");
     }
+
+    public static double calculatePaidRevenue(List<String[]> records) {
+        double total = 0.0;
+        for (String[] row : records) {
+            if (row.length >= 7 && "PAID".equalsIgnoreCase(row[6])) {
+                try {
+                    String numericPart = row[5].split("\\s+")[0];
+                    total += Double.parseDouble(numericPart);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return total;
+    }
 }
+ 

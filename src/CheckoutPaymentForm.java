@@ -1,8 +1,12 @@
 import javax.swing.*;
 import java.awt.*;
 
+/**
+ * Handles checkout confirmation via ParkingFacade and displays the decorated fee
+ * calculated by Ticket.getDecoratedFee().
+ */
 public class CheckoutPaymentForm {
-    
+    // Swing UI components bound to CheckoutPaymentForm.form
     private JPanel mainPanel;
     private JLabel lblTicketId;
     private JLabel lblSlotId;
@@ -18,22 +22,22 @@ public class CheckoutPaymentForm {
     private final Ticket ticket;
     private final Payment currentPayment;
     private final Runnable onPaymentSuccess;
-    private double baseFee;
 
-public CheckoutPaymentForm(Ticket ticket, Runnable onPaymentSuccess) {
+    public CheckoutPaymentForm(Ticket ticket, Runnable onPaymentSuccess) {
         this.ticket = ticket;
         this.currentPayment = ticket.getPayment();
         this.onPaymentSuccess = onPaymentSuccess;
 
         cmbPaymentMethod.setModel(new DefaultComboBoxModel<>(Payment_Method.values()));
         populateTicketDetails();
+
+        chkDiscount.setSelected(ticket.isPwdSeniorDiscount());
+        chkDiscount.setEnabled(false);
+
         recalculateTotal();
 
-chkDiscount.addActionListener(e -> recalculateTotal());
-
-btnConfirmPayment.addActionListener(e -> handleConfirmPayment());
-
-btnCancel.addActionListener(e -> {
+        btnConfirmPayment.addActionListener(e -> handleConfirmPayment());
+        btnCancel.addActionListener(e -> {
             ticket.setExitTime(null);
             closeWindow();
         });
@@ -48,47 +52,37 @@ btnCancel.addActionListener(e -> {
         }
     }
 
-private void populateTicketDetails() {
+    private void populateTicketDetails() {
         lblTicketId.setText(ticket.getTicketId());
         lblSlotId.setText(ticket.getSlot().getSlotID());
         lblDuration.setText(ticket.getBilledHours() + " hr(s)");
-
-currentPayment.applyDiscount(0.0);
-        baseFee = currentPayment.getTotalAmount();
-
         lblStatus.setText(currentPayment.getPaymentStatus().name());
     }
 
-private FeeComponent buildDecoratedFee() {
-        FeeComponent fee = new BaseParkingFee(baseFee);
-        if (chkDiscount.isSelected()) {
-            fee = new PwdSeniorDiscountDecorator(fee);
+    private void recalculateTotal() {
+        double baseFee = ticket.getBaseFeeAmount();
+        FeeComponent decoratedFee = ticket.getDecoratedFee();
+        currentPayment.applyDiscount(ticket.getEffectiveDiscountRate());
+
+        if (ticket.isPwdSeniorDiscount()) {
+            lblTotalAmount.setText(String.format(
+                    "<html><span style='color:#9AA0A6;'><s>PHP %.2f</s></span>   <b>PHP %.2f</b></html>",
+                    baseFee,
+                    decoratedFee.getAmount()
+            ));
+        } else {
+            lblTotalAmount.setText(String.format("PHP %.2f", decoratedFee.getAmount()));
         }
-        return fee;
     }
 
-private double getEffectiveDiscountRate(FeeComponent decoratedFee) {
-        if (baseFee <= 0.0) {
-            return 0.0;
-        }
-        double discount = Math.max(0.0, baseFee - decoratedFee.getAmount());
-        return discount / baseFee;
-    }
-
-private void recalculateTotal() {
-        FeeComponent decoratedFee = buildDecoratedFee();
-        currentPayment.applyDiscount(getEffectiveDiscountRate(decoratedFee));
-        lblTotalAmount.setText(String.format("PHP %.2f", decoratedFee.getAmount()));
-    }
-
-private void handleConfirmPayment() {
+    private void handleConfirmPayment() {
         Payment_Method method = (Payment_Method) cmbPaymentMethod.getSelectedItem();
         if (method == null) {
             method = Payment_Method.CASH;
         }
 
-        FeeComponent decoratedFee = buildDecoratedFee();
-        double effectiveRate = getEffectiveDiscountRate(decoratedFee);
+        FeeComponent decoratedFee = ticket.getDecoratedFee();
+        double effectiveRate = ticket.getEffectiveDiscountRate();
 
         try {
             boolean success = parkingFacade.completeCheckout(currentPayment, method, effectiveRate);
@@ -113,7 +107,6 @@ private void handleConfirmPayment() {
                 closeWindow();
             }
         } catch (ParkingException ex) {
-            
             JOptionPane.showMessageDialog(
                     mainPanel,
                     ex.getMessage(),
@@ -123,33 +116,7 @@ private void handleConfirmPayment() {
         }
     }
 
-public JPanel getMainPanel() {
+    public JPanel getMainPanel() {
         return mainPanel;
-    }
-
-public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-        }
-
-        SwingUtilities.invokeLater(() -> {
-            Vehicle sampleVehicle = VehicleFactory.createVehicle(Vehicle_Type.CAR, "ABC 1234");
-            Parking_Slot sampleSlot = new Parking_Slot("C-01", Vehicle_Type.CAR);
-            sampleSlot.assignVehicle(sampleVehicle);
-
-            Ticket sampleTicket = new Ticket(java.time.LocalDateTime.now().minusHours(2), sampleVehicle, sampleSlot);
-            sampleTicket.setExitTime(java.time.LocalDateTime.now());
-            sampleTicket.setPayment(new Payment("PAY-TEST01", sampleTicket, sampleVehicle.getHourlyRate(), Payment_Method.CASH));
-
-            JFrame frame = new JFrame();
-            BrandTheme.apply(frame, "Checkout");
-            frame.setContentPane(new CheckoutPaymentForm(sampleTicket, null).getMainPanel());
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.pack();
-            frame.setSize(520, 360);
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
-        });
     }
 }
