@@ -7,23 +7,12 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Handles all reading and writing of parking_records.csv so the Swing forms and the
- * ParkingFacade never deal with file handling directly.
- *
- * Each record is a String array with 7 columns:
- * [0] PaymentID, [1] Slot, [2] PlateNumber, [3] Timeframe, [4] Method, [5] Amount, [6] Status
- */
 public class RecordRepository {
     private static final String CSV_FILE = "parking_records.csv";
     private static final String CSV_HEADER = "PaymentID,Slot,PlateNumber,Timeframe,Method,Amount,Status";
     private static final int COLUMN_COUNT = 7;
 
-    /**
-     * Appends a new PENDING payment record at check-in.
-     * Timeframe and Method are filled in later, when checkout is confirmed.
-     */
-    public static void addPaymentRecord(Payment payment, String slotId) {
+    public static void addPaymentRecord(Payment payment, String slotId) throws ParkingException {
         if (payment == null) return;
 
         List<String[]> records = readAllRecords();
@@ -39,11 +28,7 @@ public class RecordRepository {
         writeAllRecords(records);
     }
 
-    /**
-     * Updates the matching record once checkout is confirmed: records the hours parked,
-     * the payment method, the final amount, and the PAID status.
-     */
-    public static void updatePaymentRecord(Payment payment) {
+    public static void updatePaymentRecord(Payment payment) throws ParkingException {
         if (payment == null || payment.getPaymentID() == null) return;
 
         List<String[]> records = readAllRecords();
@@ -73,7 +58,6 @@ public class RecordRepository {
             }
         }
 
-        // Fallback: append a new row if the record was not found
         if (!updated) {
             String slot = "-";
             if (payment.getTicket() != null && payment.getTicket().getSlot() != null) {
@@ -84,26 +68,15 @@ public class RecordRepository {
         writeAllRecords(records);
     }
 
-    /**
-     * Removes unfinished PENDING records left over from a previous run
-     * (parking slots always start empty when the program starts).
-     */
-    public static void clearPendingRecords() {
+    public static void clearPendingRecords() throws ParkingException {
         removeByStatus("PENDING");
     }
 
-    /**
-     * Removes all settled PAID records. Active PENDING records stay untouched.
-     */
-    public static void clearPaidRecords() {
+    public static void clearPaidRecords() throws ParkingException {
         removeByStatus("PAID");
     }
 
-    /**
-     * Reads every record from the CSV file. Older 6-column rows (without Timeframe)
-     * are converted to the 7-column format. Returns an empty list if the file does not exist.
-     */
-    public static List<String[]> readAllRecords() {
+    public static List<String[]> readAllRecords() throws ParkingException {
         List<String[]> rows = new ArrayList<>();
         File file = new File(CSV_FILE);
         if (!file.exists()) {
@@ -131,12 +104,12 @@ public class RecordRepository {
                 }
             }
         } catch (IOException e) {
-            System.err.println("Could not read " + CSV_FILE + ": " + e.getMessage());
+            throw new ParkingException("Could not read " + CSV_FILE + ": " + e.getMessage(), e);
         }
         return rows;
     }
 
-    private static void removeByStatus(String status) {
+    private static void removeByStatus(String status) throws ParkingException {
         List<String[]> records = readAllRecords();
         List<String[]> kept = new ArrayList<>();
 
@@ -151,14 +124,14 @@ public class RecordRepository {
         }
     }
 
-    private static void writeAllRecords(List<String[]> records) {
+    private static void writeAllRecords(List<String[]> records) throws ParkingException {
         try (PrintWriter writer = new PrintWriter(new FileWriter(CSV_FILE))) {
             writer.println(CSV_HEADER);
             for (String[] row : records) {
                 writer.println(String.join(",", row));
             }
         } catch (IOException e) {
-            System.err.println("Could not write " + CSV_FILE + ": " + e.getMessage());
+            throw new ParkingException("Could not save " + CSV_FILE + ": " + e.getMessage(), e);
         }
     }
 
@@ -169,9 +142,6 @@ public class RecordRepository {
         return "-";
     }
 
-    /**
-     * Replaces commas so a value can never break the CSV columns; empty values become "-".
-     */
     private static String clean(String value) {
         if (value == null || value.trim().isEmpty()) return "-";
         return value.trim().replace(",", " ");
@@ -182,7 +152,12 @@ public class RecordRepository {
         for (String[] row : records) {
             if (row.length >= 7 && "PAID".equalsIgnoreCase(row[6])) {
                 try {
-                    String numericPart = row[5].split("\\s+")[0];
+                    // Discounted rows look like "96.00 (20% Off)": keep only the number before the first space
+                    String numericPart = row[5].trim();
+                    int firstSpace = numericPart.indexOf(' ');
+                    if (firstSpace >= 0) {
+                        numericPart = numericPart.substring(0, firstSpace);
+                    }
                     total += Double.parseDouble(numericPart);
                 } catch (NumberFormatException ignored) {
                 }

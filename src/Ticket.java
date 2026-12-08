@@ -1,10 +1,6 @@
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-/**
- * Represents an active or completed parking ticket linking a Vehicle,
- * a Parking_Slot, timestamps, discount eligibility, and a 1-to-1 Payment record.
- */
 public class Ticket {
     private final LocalDateTime entryTime;
     private LocalDateTime exitTime;

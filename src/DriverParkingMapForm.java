@@ -3,10 +3,6 @@ import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 
-/**
- * Displays an overhead 3D parking lot map with a visual highlight and matching
- * vehicle sprite placed in the driver's assigned parking bay.
- */
 public class DriverParkingMapForm {
     private JPanel mainPanel;
     private JLabel lblHeader;

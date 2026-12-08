@@ -6,12 +6,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Shared asset and geometry helper for the 3D parking lot.
- * Uses plain ArrayLists and a shuffled round-robin deck per vehicle category
- * so consecutive check-ins cycle through all vehicle models without repeats,
- * while remembering each plate's assigned sprite across all screens.
- */
 public final class VehicleSpriteManager {
     private static final BufferedImage LOT_IMAGE;
 
@@ -49,11 +43,7 @@ public final class VehicleSpriteManager {
         return LOT_IMAGE;
     }
 
-    /**
-     * Returns a consistent, non-repeating vehicle sprite for the given Vehicle
-     * using only ArrayList lookups.
-     */
-    public static synchronized BufferedImage getSpriteForVehicle(Vehicle vehicle, Vehicle_Type fallbackType) {
+    public static BufferedImage getSpriteForVehicle(Vehicle vehicle, Vehicle_Type fallbackType) {
         Vehicle_Type type = resolveType(vehicle, fallbackType);
         List<BufferedImage> sprites = getSpriteList(type);
         if (sprites.isEmpty()) {
@@ -66,7 +56,6 @@ public final class VehicleSpriteManager {
 
         String normalizedPlate = vehicle.getPlateNum().trim().toUpperCase();
 
-        // Check if this plate already has an assigned model
         for (AssignedSprite entry : ASSIGNED_SPRITES) {
             if (entry.type == type && entry.plate.equals(normalizedPlate)) {
                 int idx = entry.spriteIndex;
@@ -74,7 +63,6 @@ public final class VehicleSpriteManager {
             }
         }
 
-        // Otherwise draw the next unique model from the shuffled deck and save it
         int nextIndex = drawNextIndexFromDeck(getDeckList(type), sprites.size());
         ASSIGNED_SPRITES.add(new AssignedSprite(type, normalizedPlate, nextIndex));
         return sprites.get(nextIndex);
@@ -113,17 +101,12 @@ public final class VehicleSpriteManager {
         return fallback != null ? fallback : Vehicle_Type.CAR;
     }
 
-    /**
-     * Maps each of the 15 slot IDs (C-01..C-05, V-01..V-05, M-01..M-05)
-     * to normalized [x, y, width, height] ratios relative to parking_slot.png.
-     */
     public static double[] getNormalizedSlotBounds(String slotId) {
         if (slotId == null) return null;
         String id = slotId.trim().toUpperCase();
 
         double[] topBottomCentersX = {0.184, 0.291, 0.399, 0.507, 0.614};
 
-        // Top Car Row: C-01 to C-05
         if (id.startsWith("C-0")) {
             int idx = Integer.parseInt(id.substring(3)) - 1;
             if (idx >= 0 && idx < 5) {
@@ -133,7 +116,6 @@ public final class VehicleSpriteManager {
             }
         }
 
-        // Bottom Van Row: V-01 to V-05
         if (id.startsWith("V-0")) {
             int idx = Integer.parseInt(id.substring(3)) - 1;
             if (idx >= 0 && idx < 5) {
@@ -143,7 +125,6 @@ public final class VehicleSpriteManager {
             }
         }
 
-        // Right Motorcycle Column: M-01 to M-05
         double[] motoCentersY = {0.296, 0.401, 0.506, 0.611, 0.716};
         if (id.startsWith("M-0")) {
             int idx = Integer.parseInt(id.substring(3)) - 1;

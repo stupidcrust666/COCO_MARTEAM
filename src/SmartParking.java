@@ -2,16 +2,13 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Main Dashboard: displays the slot table on the left and the interactive 3D parking lot
- * on the right with two-way selection sync, drive-in smoke animations, 20% check-in discounts,
- * and golden UFO checkout animations.
- */
 public class SmartParking {
     // Swing UI components bound to SmartParking.form
     private JPanel mainPanel;
@@ -37,7 +34,11 @@ public class SmartParking {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a");
 
     static {
-        RecordRepository.clearPendingRecords();
+        try {
+            RecordRepository.clearPendingRecords();
+        } catch (ParkingException ex) {
+            JOptionPane.showMessageDialog(null, ex.getMessage(), "History File Error", JOptionPane.ERROR_MESSAGE);
+        }
         initializeSlots();
     }
 
@@ -244,15 +245,46 @@ public class SmartParking {
         JOptionPane.showMessageDialog(mainPanel, message, title, messageType);
     }
 
+    private static String normalizePlate(String text) {
+        if (text == null) return "";
+
+        String cleaned = text.trim().toUpperCase().replace("-", " ");
+        StringBuilder result = new StringBuilder();
+        boolean previousWasSpace = false;
+
+        for (int i = 0; i < cleaned.length(); i++) {
+            char c = cleaned.charAt(i);
+            if (Character.isWhitespace(c)) {
+                if (!previousWasSpace) {
+                    result.append(' ');
+                }
+                previousWasSpace = true;
+            } else {
+                result.append(c);
+                previousWasSpace = false;
+            }
+        }
+        return result.toString();
+    }
+
+    private static boolean hasOnlyPlateCharacters(String plate) {
+        for (int i = 0; i < plate.length(); i++) {
+            char c = plate.charAt(i);
+            boolean allowed = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ';
+            if (!allowed) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void handleCheckIn() {
         if (mapPanel.isAnimating()) {
             showMessage("Please wait for the current vehicle animation to finish.", "Busy", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
-        String rawPlate = txtPlateNumber.getText() != null
-                ? txtPlateNumber.getText().trim().toUpperCase().replace("-", " ").replaceAll("\\s+", " ")
-                : "";
+        String rawPlate = normalizePlate(txtPlateNumber.getText());
 
         if (rawPlate.isEmpty()) {
             showMessage("Please enter a vehicle plate number.", "Missing Plate Number", JOptionPane.WARNING_MESSAGE);
@@ -260,7 +292,7 @@ public class SmartParking {
             return;
         }
 
-        if (rawPlate.length() < 3 || rawPlate.length() > 8 || !rawPlate.matches("[A-Z0-9 -]+")) {
+        if (rawPlate.length() < 3 || rawPlate.length() > 8 || !hasOnlyPlateCharacters(rawPlate)) {
             showMessage("Plate number must be 3 to 8 characters (letters, numbers, spaces, or hyphens only).",
                     "Invalid Plate Format", JOptionPane.WARNING_MESSAGE);
             txtPlateNumber.requestFocus();
@@ -378,6 +410,16 @@ public class SmartParking {
         BrandTheme.apply(checkoutFrame, "Checkout");
         checkoutFrame.setContentPane(new CheckoutPaymentForm(ticket, onPaymentSuccess).getMainPanel());
         checkoutFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        checkoutFrame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                // If the payment was not completed (Cancel button or the X), the car is still parked
+                Payment payment = ticket.getPayment();
+                if (payment == null || payment.getPaymentStatus() != Payment_Status.PAID) {
+                    ticket.setExitTime(null);
+                }
+            }
+        });
         checkoutFrame.setSize(520, 360);
         checkoutFrame.setLocationRelativeTo(mainPanel);
         checkoutFrame.setVisible(true);

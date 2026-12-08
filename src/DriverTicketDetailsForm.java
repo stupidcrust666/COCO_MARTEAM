@@ -2,9 +2,6 @@ import javax.swing.*;
 import java.awt.*;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Displays live parking session details and reads decorated fee totals directly from Ticket.
- */
 public class DriverTicketDetailsForm {
     // Swing UI components bound to DriverTicketDetailsForm.form
     private JPanel mainPanel;

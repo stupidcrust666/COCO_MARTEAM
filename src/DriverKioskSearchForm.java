@@ -1,10 +1,6 @@
 import javax.swing.*;
 import java.awt.*;
 
-/**
- * Entry screen for the self-service Driver Kiosk where drivers enter their
- * 3-character ticket code (e.g., 3F9) to view active parking details.
- */
 public class DriverKioskSearchForm {
     // Swing UI components bound to DriverKioskSearchForm.form
     private JPanel mainPanel;

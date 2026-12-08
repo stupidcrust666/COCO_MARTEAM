@@ -35,12 +35,12 @@ A Java Swing desktop application designed for parking attendants, administrators
   - Provides live keyword search across `Payment ID`, `Slot`, `Plate Number`, `Timeframe`, and `Method`, a status filter dropdown (`ALL`, `PAID`, `PENDING`), and a **Refresh** button that resets both filters.
   - Computes real-time `Total Revenue` from settled `PAID` records via `RecordRepository` and includes an administrator-protected **Clear History** utility that deletes settled `PAID` records while preserving active `PENDING` sessions.
 
-### 2. Persistent File Reading & Writing (`java.nio.file` / `java.io`)
-- **`RecordRepository` (`parking_records.csv`)**: Automatically writes new check-ins (`PENDING`) and updates completed checkouts (`PAID`) with billed duration, chosen payment method, and discount tags via `BufferedWriter` (`Files.newBufferedWriter`).
-- Automatically reads saved records via `BufferedReader` (`Files.newBufferedReader`) on startup and refresh, aggregates settled revenue, and runs `RecordRepository.clearPendingRecords()` in `SmartParking`'s `static` initializer block so orphaned `PENDING` records from closed sessions are purged when slots reset on application launch.
+### 2. Persistent File Reading & Writing (`java.io`)
+- **`RecordRepository` (`parking_records.csv`)**: Automatically writes new check-ins (`PENDING`) and updates completed checkouts (`PAID`) with billed duration, chosen payment method, and discount tags via `FileWriter` and `PrintWriter`. Any file problem is reported as a `ParkingException` instead of being silently ignored, and every new 3-character ticket code is checked against the history so two payments can never share a code.
+- Automatically reads saved records via `BufferedReader` and `FileReader` on startup and refresh, aggregates settled revenue, and runs `RecordRepository.clearPendingRecords()` in `SmartParking`'s `static` initializer block so orphaned `PENDING` records from closed sessions are purged when slots reset on application launch.
 
 ### 3. Interactive User Feedback & Exception Handling (`JOptionPane`, `ParkingException`)
-- Custom checked exception (`ParkingException`) thrown by `ParkingFacade` for domain rule violations (empty plates, occupied slots, vehicle-slot zone mismatches, and duplicate payment settlements).
+- Custom checked exception (`ParkingException`) thrown by `ParkingFacade` for domain rule violations (empty plates, occupied slots, vehicle-slot zone mismatches, duplicate payment settlements, and history-file read/write failures). A failed check-in is undone so the lot and `parking_records.csv` never disagree, and a payment that succeeds but cannot be saved still frees the slot and warns the attendant.
 - Input validation warnings, shift-handover logout confirmations, administrator authorization prompts, and digital payment receipts upon successful check-in, checkout, history clearing, and logout.
 
 ---
@@ -61,4 +61,4 @@ A Java Swing desktop application designed for parking attendants, administrators
 - **Administrator:** `admin` / `admin123` *(also required to authorize clearing history)*
 - **Attendant:** `attendant` / `park123`
 - **Driver Kiosk:** Click **Driver Kiosk** on the login screen and enter any active 3-character ticket ID(which can be found on the printed ticket issued by the parking attendant, and also below the dashboard when you click the parked vehicle).
-- **Entry Point:** Run `Main.java` in IntelliJ IDEA (JDK 17+)
+- **Entry Point:** Run `Main.java` in IntelliJ IDEA (JDK 17+)

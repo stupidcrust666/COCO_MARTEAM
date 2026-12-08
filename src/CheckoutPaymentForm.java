@@ -1,10 +1,6 @@
 import javax.swing.*;
 import java.awt.*;
 
-/**
- * Handles checkout confirmation via ParkingFacade and displays the decorated fee
- * calculated by Ticket.getDecoratedFee().
- */
 public class CheckoutPaymentForm {
     // Swing UI components bound to CheckoutPaymentForm.form
     private JPanel mainPanel;
@@ -87,33 +83,48 @@ public class CheckoutPaymentForm {
         try {
             boolean success = parkingFacade.completeCheckout(currentPayment, method, effectiveRate);
             if (success) {
-                btnConfirmPayment.setEnabled(false);
-                lblStatus.setText(currentPayment.getPaymentStatus().name());
-
-                if (onPaymentSuccess != null) {
-                    onPaymentSuccess.run();
-                }
-
-                JOptionPane.showMessageDialog(
-                        mainPanel,
-                        "Payment Confirmed!\n"
-                                + "Payment ID: " + currentPayment.getPaymentID() + "\n"
-                                + "Billing: " + decoratedFee.getDescription() + "\n"
-                                + "Method: " + method + "\n"
-                                + "Amount Paid: PHP " + String.format("%.2f", currentPayment.getTotalAmount()),
-                        BrandTheme.APP_NAME + " - Receipt",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-                closeWindow();
+                finishCheckout(method, decoratedFee);
             }
         } catch (ParkingException ex) {
-            JOptionPane.showMessageDialog(
-                    mainPanel,
-                    ex.getMessage(),
-                    "Checkout Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+            if (currentPayment.getPaymentStatus() == Payment_Status.PAID) {
+                // The payment went through; only the history file could not be updated
+                JOptionPane.showMessageDialog(
+                        mainPanel,
+                        ex.getMessage(),
+                        "Payment Recorded - History Warning",
+                        JOptionPane.WARNING_MESSAGE
+                );
+                finishCheckout(method, decoratedFee);
+            } else {
+                JOptionPane.showMessageDialog(
+                        mainPanel,
+                        ex.getMessage(),
+                        "Checkout Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
         }
+    }
+
+    private void finishCheckout(Payment_Method method, FeeComponent decoratedFee) {
+        btnConfirmPayment.setEnabled(false);
+        lblStatus.setText(currentPayment.getPaymentStatus().name());
+
+        if (onPaymentSuccess != null) {
+            onPaymentSuccess.run();
+        }
+
+        JOptionPane.showMessageDialog(
+                mainPanel,
+                "Payment Confirmed!\n"
+                        + "Payment ID: " + currentPayment.getPaymentID() + "\n"
+                        + "Billing: " + decoratedFee.getDescription() + "\n"
+                        + "Method: " + method + "\n"
+                        + "Amount Paid: PHP " + String.format("%.2f", currentPayment.getTotalAmount()),
+                BrandTheme.APP_NAME + " - Receipt",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+        closeWindow();
     }
 
     public JPanel getMainPanel() {

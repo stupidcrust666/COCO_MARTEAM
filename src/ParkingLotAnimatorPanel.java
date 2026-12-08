@@ -12,11 +12,6 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 
-/**
- * Interactive 3D parking lot canvas for the SmartParking dashboard.
- * Supports clicking slots, rendering parked vehicles with plate/discount tags,
- * drive-in waypoint animations with exhaust smoke, and a golden UFO tractor beam at checkout.
- */
 public class ParkingLotAnimatorPanel extends JPanel {
     private final List<Parking_Slot> slots;
     private Consumer<Parking_Slot> onSlotSelected;
@@ -94,9 +89,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
         return activeDriveIn != null || activeAbduction != null;
     }
 
-    /**
-     * Starts the entrance-to-slot driving animation with trailing engine smoke.
-     */
     public void startDriveInAnimation(Ticket ticket, Runnable onArrived) {
         Parking_Slot slot = ticket.getSlot();
         double[] bounds = VehicleSpriteManager.getNormalizedSlotBounds(slot.getSlotID());
@@ -116,12 +108,10 @@ public class ParkingLotAnimatorPanel extends JPanel {
         waypoints.add(new double[]{0.145, 0.485});
 
         if (type == Vehicle_Type.MOTORCYCLE) {
-            // 3. Drive down center aisle to motorcycle zone, then pull horizontally into bay
             waypoints.add(new double[]{0.665, 0.485});
             waypoints.add(new double[]{0.665, targetY});
             waypoints.add(new double[]{targetX, targetY});
         } else {
-            // 3. Drive horizontally along center aisle until aligned with target bay, then turn in
             waypoints.add(new double[]{targetX, 0.485});
             waypoints.add(new double[]{targetX, targetY});
         }
@@ -131,9 +121,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
         repaint();
     }
 
-    /**
-     * Starts the golden UFO tractor-beam abduction animation over the checked-out slot.
-     */
     public void startCheckoutUfoAnimation(Parking_Slot slot, Vehicle vehicle, Runnable onCompleted) {
         double[] bounds = VehicleSpriteManager.getNormalizedSlotBounds(slot.getSlotID());
         if (bounds == null) {
@@ -236,7 +223,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
         Rectangle drawRect = computeLotDrawBounds(lot);
         g2.drawImage(lot, drawRect.x, drawRect.y, drawRect.width, drawRect.height, null);
 
-        // 1. Draw slot selection/hover outlines and parked vehicles
         for (Parking_Slot slot : slots) {
             String id = slot.getSlotID();
             double[] norm = VehicleSpriteManager.getNormalizedSlotBounds(id);
@@ -258,7 +244,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
                 g2.draw(new RoundRectangle2D.Double(sx, sy, sw, sh, 10, 10));
             }
 
-            // Skip drawing static sprite if this slot's vehicle is currently driving in
             boolean isDrivingIntoThisSlot = (activeDriveIn != null && id.equals(activeDriveIn.slotId));
             if (slot.isOccupied() && !isDrivingIntoThisSlot) {
                 Vehicle v = slot.getParkedVehicle();
@@ -271,14 +256,12 @@ public class ParkingLotAnimatorPanel extends JPanel {
                     g2.drawImage(sprite, sx + padX, sy + padY, sw - padX * 2, sh - padY * 2, null);
                 }
 
-                // Draw compact plate badge + yellow 20% OFF indicator
                 if (v != null) {
                     drawSlotBadge(g2, slot, v, t, sx, sy, sw, sh);
                 }
             }
         }
 
-        // 2. Draw exhaust smoke particles
         for (SmokeParticle p : smokeParticles) {
             int px = drawRect.x + (int) (p.x * drawRect.width);
             int py = drawRect.y + (int) (p.y * drawRect.height);
@@ -288,15 +271,12 @@ public class ParkingLotAnimatorPanel extends JPanel {
             g2.fill(new Ellipse2D.Double(px - r, py - r, r * 2.0, r * 2.0));
         }
 
-        // 3. Draw actively driving-in vehicle
         if (activeDriveIn != null && activeDriveIn.sprite != null) {
             int cx = drawRect.x + (int) (activeDriveIn.x * drawRect.width);
             int cy = drawRect.y + (int) (activeDriveIn.y * drawRect.height);
             int w = (int) ((activeDriveIn.type == Vehicle_Type.MOTORCYCLE ? 0.072 : 0.076) * drawRect.width);
             int h = (int) ((activeDriveIn.type == Vehicle_Type.MOTORCYCLE ? 0.076 : 0.125) * drawRect.height);
 
-            // Base sprites: Cars & Vans are drawn vertically (front down = +PI/2),
-            // Motorcycles are drawn horizontally (front left = PI).
             double spriteBaseAngle = (activeDriveIn.type == Vehicle_Type.MOTORCYCLE)
                     ? Math.PI
                     : (Math.PI / 2.0);
@@ -309,7 +289,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
             g2.setTransform(old);
         }
 
-        // 4. Draw golden UFO tractor-beam checkout abduction
         if (activeAbduction != null) {
             drawUfoAbduction(g2, drawRect, activeAbduction);
         }
@@ -348,13 +327,11 @@ public class ParkingLotAnimatorPanel extends JPanel {
         int beamTopHalfW = (int) (slotW * 0.24);
         int beamBotHalfW = (int) (slotW * 0.62);
 
-        // Fade beam smoothly in at start and out at end
         float beamAlpha = (t < 0.15) ? (float) (t / 0.15)
                 : (t > 0.85 ? (float) ((1.0 - t) / 0.15) : 1.0f);
         int alphaTop = Math.max(0, Math.min(255, (int) (beamAlpha * 210)));
         int alphaBot = Math.max(0, Math.min(255, (int) (beamAlpha * 75)));
 
-        // Golden translucent tractor beam cone
         Polygon cone = new Polygon(
                 new int[]{baseX - beamTopHalfW, baseX + beamTopHalfW, baseX + beamBotHalfW, baseX - beamBotHalfW},
                 new int[]{topY, topY, baseY + slotH / 3, baseY + slotH / 3},
@@ -367,7 +344,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
         g2.setPaint(gp);
         g2.fill(cone);
 
-        // Glowing golden emitter disc at top of beam
         g2.setColor(new Color(255, 240, 140, alphaTop));
         g2.fillOval(baseX - beamTopHalfW - 6, topY - 6, (beamTopHalfW + 6) * 2, 12);
 
@@ -382,7 +358,6 @@ public class ParkingLotAnimatorPanel extends JPanel {
             g2.drawOval(baseX - ringHalfW, ringY - 5, ringHalfW * 2, 10);
         }
 
-        // Slowly spinning, shrinking, ascending vehicle sprite
         if (ufo.sprite != null && t < 0.96) {
             double liftY = baseY - t * (baseY - topY - 8);
             double scale = Math.max(0.05, 1.0 - t * 0.92);

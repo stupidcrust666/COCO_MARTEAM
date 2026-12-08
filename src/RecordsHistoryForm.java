@@ -7,9 +7,6 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Displays persistent parking and payment transaction history from RecordRepository.
- */
 public class RecordsHistoryForm {
     // Swing UI components bound to RecordsHistoryForm.form
     private JPanel mainPanel;
@@ -23,6 +20,7 @@ public class RecordsHistoryForm {
     private JButton btnClose;
 
     private DefaultTableModel tableModel;
+    private boolean historyErrorShown = false;
 
     public RecordsHistoryForm() {
         cmbStatusFilter.setModel(new DefaultComboBoxModel<>(new String[]{"ALL", "PAID", "PENDING"}));
@@ -106,7 +104,22 @@ public class RecordsHistoryForm {
                 ? cmbStatusFilter.getSelectedItem().toString()
                 : "ALL";
 
-        List<String[]> records = RecordRepository.readAllRecords();
+        List<String[]> records;
+        try {
+            records = RecordRepository.readAllRecords();
+            historyErrorShown = false;
+        } catch (ParkingException ex) {
+            tableModel.setRowCount(0);
+            lblTotalRecords.setText("Total Records: 0");
+            lblTotalRevenue.setText("Total Revenue: PHP 0.00");
+            // Search fires this method on every keystroke, so show the pop-up only once per problem
+            if (!historyErrorShown) {
+                historyErrorShown = true;
+                JOptionPane.showMessageDialog(mainPanel, ex.getMessage(), "History Error", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+
         List<String[]> filteredRecords = new ArrayList<>();
         tableModel.setRowCount(0);
 
@@ -174,7 +187,11 @@ public class RecordsHistoryForm {
         );
 
         if (confirm == JOptionPane.YES_OPTION) {
-            RecordRepository.clearPaidRecords();
+            try {
+                RecordRepository.clearPaidRecords();
+            } catch (ParkingException ex) {
+                JOptionPane.showMessageDialog(mainPanel, ex.getMessage(), "History Error", JOptionPane.ERROR_MESSAGE);
+            }
             refreshTable();
         }
     }

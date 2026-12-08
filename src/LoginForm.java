@@ -5,11 +5,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
 
-/**
- * Staff & Driver entry screen for COCO_MARTEAM Smart Parking.
- * Renders /images/poster.jpg as a full-bleed background behind a semi-transparent login card,
- * delegates credential validation to BrandTheme, and routes to SmartParking or DriverKioskSearchForm.
- */
 public class LoginForm {
     // Swing UI components bound to LoginForm.form
     private JPanel mainPanel;

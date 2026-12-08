@@ -77,12 +77,6 @@ public class BrandTheme {
         }
     }
 
-    /**
-     * Loads /logo.png or /logo.jpg from src/, strips near-black background pixels,
-     * and crops tightly around the car-pin emblem for crisp title-bar rendering.
-     *
-     * @return The processed square logo Image, or null if not found
-     */
     public static Image getLogoImage() {
         if (cachedLogo != null) {
             return cachedLogo;

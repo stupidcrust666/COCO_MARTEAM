@@ -13,16 +13,9 @@
           <grid row="0" column="0" row-span="1" col-span="3" vsize-policy="0" hsize-policy="0" anchor="0" fill="0" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Parking and Payment History"/>
         </properties>
-      </component>
-      <component id="64a83" class="javax.swing.JTextField" binding="txtSearch">
-        <constraints>
-          <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false">
-            <preferred-size width="150" height="-1"/>
-          </grid>
-        </constraints>
-        <properties/>
       </component>
       <component id="cb799" class="javax.swing.JComboBox" binding="cmbStatusFilter">
         <constraints>
@@ -35,6 +28,7 @@
           <grid row="1" column="2" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Refresh"/>
         </properties>
       </component>
@@ -42,12 +36,16 @@
         <constraints>
           <grid row="2" column="0" row-span="1" col-span="4" vsize-policy="7" hsize-policy="7" anchor="0" fill="3" indent="0" use-parent-layout="false"/>
         </constraints>
-        <properties/>
+        <properties>
+          <font name="JetBrains Mono"/>
+        </properties>
         <border type="none"/>
         <children>
           <component id="dcea5" class="javax.swing.JTable" binding="tblRecords">
             <constraints/>
-            <properties/>
+            <properties>
+              <font name="JetBrains Mono"/>
+            </properties>
           </component>
         </children>
       </scrollpane>
@@ -56,6 +54,7 @@
           <grid row="3" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Total Records: 0"/>
         </properties>
       </component>
@@ -64,6 +63,7 @@
           <grid row="3" column="1" row-span="1" col-span="2" vsize-policy="0" hsize-policy="0" anchor="8" fill="0" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Total Revenue: PHP 0.00"/>
         </properties>
       </component>
@@ -72,6 +72,7 @@
           <grid row="1" column="3" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Clear History"/>
         </properties>
       </component>
@@ -80,8 +81,17 @@
           <grid row="3" column="3" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
         </constraints>
         <properties>
+          <font name="JetBrains Mono" style="1"/>
           <text value="Close"/>
         </properties>
+      </component>
+      <component id="64a83" class="javax.swing.JTextField" binding="txtSearch">
+        <constraints>
+          <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false">
+            <preferred-size width="150" height="-1"/>
+          </grid>
+        </constraints>
+        <properties/>
       </component>
     </children>
   </grid>
